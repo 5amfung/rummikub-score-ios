@@ -1,4 +1,7 @@
 struct TurnClock: Equatable {
+    static let defaultSeconds = 60
+    static let minimumSeconds = 30
+
     enum Cue: String, CaseIterable, Sendable {
         case warning = "TurnWarning"
         case beep = "TurnBeep"
@@ -14,7 +17,7 @@ struct TurnClock: Equatable {
     let duration: Int
     private(set) var seconds: Int
 
-    init(seconds: Int = 60) {
+    init(seconds: Int = TurnClock.defaultSeconds) {
         duration = seconds
         self.seconds = seconds
     }

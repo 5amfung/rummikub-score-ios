@@ -114,14 +114,24 @@ struct Setup: View {
     @Bindable var session: Session
     let tabletop: Bool
     @FocusState private var focused: Seat?
+    @FocusState private var editingDuration: Bool
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                BackButton(title: "Game History", back: session.history)
-                Text("New Game").font(.largeTitle.bold())
-                Text("Player names").font(.headline).foregroundStyle(.ivory.opacity(0.76))
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: tabletop ? 2 : 1), spacing: 14) {
+            VStack(alignment: .leading, spacing: tabletop ? 10 : 16) {
+                if tabletop {
+                    HStack {
+                        BackButton(title: "Game History", back: session.history)
+                        Spacer()
+                        Text("New Game").font(.title.bold())
+                    }
+                } else {
+                    BackButton(title: "Game History", back: session.history)
+                    Text("New Game").font(.largeTitle.bold())
+                    Text("Player names").font(.headline).foregroundStyle(.ivory.opacity(0.76))
+                }
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: tabletop ? 2 : 1),
+                          spacing: tabletop ? 10 : 14) {
                     ForEach(Seat.allCases, id: \.self) { seat in
                         HStack(spacing: 14) {
                             SeatBadge(seat: seat)
@@ -133,12 +143,36 @@ struct Setup: View {
                                 .submitLabel(seat == .fourth ? .done : .next)
                                 .onSubmit { focused = Seat(rawValue: seat.rawValue + 1) }
                         }
-                        .padding(12).surface()
+                        .padding(tabletop ? 8 : 12).surface()
                     }
+                }
+                HStack {
+                    Text("Turn duration").font(.headline)
+                    Spacer()
+                    TextField("Seconds", text: $session.durationText)
+                        .accessibilityLabel("Turn duration in seconds")
+                        .keyboardType(.numberPad)
+                        .font(.title3.bold().monospacedDigit())
+                        .multilineTextAlignment(.center)
+                        .frame(width: 84, height: 44)
+                        .surface(.white.opacity(0.12), radius: 12)
+                        .focused($editingDuration)
+                        .onSubmit { editingDuration = false }
+                    Text("sec").foregroundStyle(.ivory.opacity(0.76))
+                    if editingDuration {
+                        Button("Done") { editingDuration = false }
+                            .font(.headline).foregroundStyle(.mintLeaf)
+                            .frame(minHeight: 44)
+                    }
+                }
+                .padding(.horizontal, 12).padding(.vertical, 6).surface()
+                if session.enteredDuration == nil {
+                    Text(Scorebook.InvalidInput.invalidDuration.localizedDescription)
+                        .font(.footnote).foregroundStyle(.coral)
                 }
                 if !tabletop { StartGameControls(session: session) }
             }
-            .padding(20)
+            .padding(tabletop ? 0 : 20)
             .frame(maxWidth: 580)
             .frame(maxWidth: .infinity)
         }
@@ -157,7 +191,9 @@ struct StartGameControls: View {
             }
             Button("Start Game", systemImage: "play.fill", action: session.start)
                 .buttonStyle(ActionStyle(primary: true))
-                .disabled(session.names.values.contains { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty })
+                .disabled(session.enteredDuration == nil || session.names.values.contains {
+                    $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                })
         }
     }
 }

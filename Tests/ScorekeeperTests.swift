@@ -159,6 +159,17 @@ private func withStore(_ verify: (Scorebook, URL) throws -> Void) throws {
         let id = book.activeID
         try FileManager.default.removeItem(at: file)
         try FileManager.default.createDirectory(at: file, withIntermediateDirectories: true)
+        let session = Session(book: book)
+        session.setup()
+        session.names = names
+        session.durationText = "91"
+        session.start()
+        #expect(session.error != nil)
+        #expect(session.screen == .setup)
+        #expect(session.durationText == "91")
+        #expect(book.games.count == 1)
+        #expect(book.activeID == id)
+        #expect(session.clock.duration == 60)
         #expect(throws: (any Error).self) { try book.activate(nil) }
         #expect(book.activeID == id)
         try FileManager.default.removeItem(at: file)
@@ -167,12 +178,96 @@ private func withStore(_ verify: (Scorebook, URL) throws -> Void) throws {
     }
 }
 
-@Test func customDurationSurvivesRelaunch() throws {
+@Test func newGameDefaultsToOneMinuteAndEachGameKeepsItsDuration() throws {
     try withStore { book, file in
-        #expect(book.seconds == 60)
-        #expect(throws: Scorebook.InvalidInput.self) { try book.configure(seconds: 29) }
-        try book.configure(seconds: 91)
-        #expect(try Scorebook(file: file).seconds == 91)
+        let session = Session(book: book)
+        session.setup()
+        session.names = names
+        session.durationText = " 91\n"
+        session.start()
+        #expect(session.clock.seconds == 91)
+        session.history()
+        session.setup()
+        #expect(session.durationText == "60")
+        session.names = names
+        session.start()
+        #expect(session.clock.seconds == 60)
+
+        let restored = Session(book: try Scorebook(file: file))
+        #expect(restored.book.games.map(\.seconds) == [60, 91])
+        restored.open(restored.book.games[1])
+        restored.setActive(true)
+        #expect(restored.clock.seconds == 91)
+        let reopened = Session(book: try Scorebook(file: file))
+        reopened.open(reopened.book.games[1])
+        #expect(reopened.screen == .play)
+        #expect(reopened.clock.seconds == 91)
+    }
+}
+
+@Test func legacyGamesKeepTheirSharedDurationAfterStartingANewGame() throws {
+    try withStore { _, file in
+        let archive = """
+        {"games":[{"id":"23438125-37C7-43A0-85B4-715534CA8505","created":0,
+        "names":{"first":"Ana","second":"Bo","third":"Cy","fourth":"Dee"},"rounds":[]}],
+        "activeID":"23438125-37C7-43A0-85B4-715534CA8505","seconds":85}
+        """
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try archive.write(to: file, atomically: true, encoding: .utf8)
+        let session = Session(book: try Scorebook(file: file))
+        session.open(session.book.games[0])
+        #expect(session.clock.seconds == 85)
+        session.history()
+        session.setup()
+        #expect(session.durationText == "60")
+        session.names = names
+        session.start()
+        #expect(try Scorebook(file: file).games.map(\.seconds) == [60, 85])
+    }
+}
+
+@Test func invalidDurationLeavesCurrentGameUntouched() throws {
+    try withStore { book, file in
+        try book.start(names, seconds: 75)
+        let active = book.activeID
+        let session = Session(book: book)
+        session.setup()
+        session.names = names
+        for input in ["", "29", "-30", "30.5", "one minute", "\(Int.max)0"] {
+            session.durationText = input
+            #expect(session.enteredDuration == nil)
+            session.start()
+            #expect(session.screen == .setup)
+        }
+        #expect(throws: Scorebook.InvalidInput.invalidDuration) { try book.start(names, seconds: 29) }
+        #expect(try Scorebook(file: file).activeID == active)
+        session.durationText = "30"
+        session.start()
+        #expect(session.clock.duration == 30)
+        #expect(try Scorebook(file: file).games.count == 2)
+    }
+}
+
+@Test func browsingHistoryPreservesTheActiveGamesPausedTurn() throws {
+    try withStore { book, _ in
+        try book.start(names, seconds: 30)
+        try book.start(names, seconds: 91)
+        let session = Session(book: book)
+        session.open(book.games[0])
+        let start = ContinuousClock.now
+        session.clock.toggle(at: start)
+        session.clock.pause(at: start + .seconds(11))
+        session.history()
+        session.open(book.games[1])
+        session.showRounds()
+        session.backToGame()
+        session.history()
+        session.open(book.games[0])
+        #expect(session.screen == .play)
+        #expect(session.clock.action == "Resume")
+        #expect(session.clock.seconds == 80)
+        session.clock.reset()
+        #expect(session.clock.seconds == 91)
     }
 }
 
@@ -308,11 +403,9 @@ private func withStore(_ verify: (Scorebook, URL) throws -> Void) throws {
 
 @Test func tabletopControlsContinueThroughReturnToPlay() throws {
     try withStore { book, _ in
-        try book.start(names)
+        try book.start(names, seconds: 75)
         let session = Session(book: book)
         session.open(book.games[0])
-        session.durationText = " 75\n"
-        session.configure(seconds: try #require(session.enteredDuration))
         session.showRounds()
         session.clock.toggle()
         let tick = session.clock.nextTick

@@ -3,7 +3,7 @@ import Observation
 
 @Observable final class Session {
     enum Screen: Equatable {
-        case history, setup, play, duration, rounds, standings
+        case history, setup, play, rounds, standings
         case score(holding: TurnClock)
         case correct(index: Int)
     }
@@ -12,14 +12,14 @@ import Observation
     private(set) var screen = Screen.history
     private(set) var gameID: UUID?
     var names = Four { _ in "" }
-    var durationText = ""
+    var durationText = String(TurnClock.defaultSeconds)
     var clock: TurnClock
     var draft = Draft()
     var error: String?
 
     init(book: Scorebook) {
         self.book = book
-        clock = TurnClock(seconds: book.seconds)
+        clock = TurnClock(seconds: book.activeSeconds)
     }
 
     var game: Game? { book.games.first { $0.id == gameID } }
@@ -33,14 +33,22 @@ import Observation
 
     func setup() {
         names = Four { _ in "" }
+        durationText = String(TurnClock.defaultSeconds)
         screen = .setup
     }
 
+    var enteredDuration: Int? {
+        guard let seconds = Int(durationText.trimmingCharacters(in: .whitespacesAndNewlines)),
+              seconds >= TurnClock.minimumSeconds else { return nil }
+        return seconds
+    }
+
     func start() {
+        guard let seconds = enteredDuration else { return }
         save {
-            try book.start(names)
+            try book.start(names, seconds: seconds)
             gameID = book.activeID
-            clock.reset()
+            clock = TurnClock(seconds: seconds)
             screen = .play
         }
     }
@@ -53,26 +61,8 @@ import Observation
     func setActive(_ playing: Bool) {
         save {
             try book.activate(playing ? gameID : nil)
-            clock.reset()
+            clock = TurnClock(seconds: book.activeSeconds)
             screen = playing ? .play : .standings
-        }
-    }
-
-    func showDuration() {
-        clock.pause()
-        durationText = String(book.seconds)
-        screen = .duration
-    }
-
-    var enteredDuration: Int? {
-        Int(durationText.trimmingCharacters(in: .whitespacesAndNewlines))
-    }
-
-    func configure(seconds: Int) {
-        save {
-            try book.configure(seconds: seconds)
-            clock = TurnClock(seconds: seconds)
-            screen = .play
         }
     }
 

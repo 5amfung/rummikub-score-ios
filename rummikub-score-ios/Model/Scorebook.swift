@@ -9,7 +9,7 @@ import Observation
             switch self {
             case .missingName: "Each player needs a name."
             case .missingGame: "This game is missing from history."
-            case .invalidDuration: "Enter a turn duration of at least 30 seconds."
+            case .invalidDuration: "Enter \(TurnClock.minimumSeconds) or more whole seconds."
             case .invalidRound: "A round has missing or invalid scores."
             case .invalidArchive: "The history contains duplicate games."
             }
@@ -19,14 +19,18 @@ import Observation
     private struct Archive: Codable {
         var games: [Game] = []
         var activeID: UUID?
-        var seconds = 60
+        var seconds: Int?
 
-        func validate() throws {
-            guard seconds >= 30 else { throw InvalidInput.invalidDuration }
+        mutating func restore() throws {
             let ids = Set(games.map(\.id))
             guard ids.count == games.count else { throw InvalidInput.invalidArchive }
             if let activeID, !ids.contains(activeID) { throw InvalidInput.missingGame }
-            for game in games {
+            for index in games.indices {
+                let game = games[index]
+                guard let duration = game.seconds ?? seconds, duration >= TurnClock.minimumSeconds else {
+                    throw InvalidInput.invalidDuration
+                }
+                games[index].seconds = duration
                 guard !game.names.values.contains(where: { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) else { throw InvalidInput.missingName }
                 var awarded = 0
                 for round in game.rounds {
@@ -38,6 +42,7 @@ import Observation
                     }
                 }
             }
+            seconds = nil
         }
     }
 
@@ -45,13 +50,13 @@ import Observation
     private var archive: Archive
     var games: [Game] { archive.games }
     var activeID: UUID? { archive.activeID }
-    var seconds: Int { archive.seconds }
+    var activeSeconds: Int { games.first { $0.id == activeID }?.seconds ?? TurnClock.defaultSeconds }
 
     init(file: URL) throws {
         self.file = file
         do {
-            let saved = try JSONDecoder().decode(Archive.self, from: Data(contentsOf: file))
-            try saved.validate()
+            var saved = try JSONDecoder().decode(Archive.self, from: Data(contentsOf: file))
+            try saved.restore()
             archive = saved
         } catch CocoaError.fileReadNoSuchFile {
             archive = Archive()
@@ -64,10 +69,11 @@ import Observation
         return backup
     }
 
-    func start(_ names: Four<String>) throws {
+    func start(_ names: Four<String>, seconds: Int = TurnClock.defaultSeconds) throws {
+        guard seconds >= TurnClock.minimumSeconds else { throw InvalidInput.invalidDuration }
         let trimmed = Four { names[$0].trimmingCharacters(in: .whitespacesAndNewlines) }
         guard !trimmed.values.contains("") else { throw InvalidInput.missingName }
-        let game = Game(names: trimmed)
+        let game = Game(names: trimmed, seconds: seconds)
         try commit {
             $0.games.insert(game, at: 0)
             $0.activeID = game.id
@@ -77,11 +83,6 @@ import Observation
     func activate(_ id: UUID?) throws {
         if let id, !games.contains(where: { $0.id == id }) { throw InvalidInput.missingGame }
         try commit { $0.activeID = id }
-    }
-
-    func configure(seconds: Int) throws {
-        guard seconds >= 30 else { throw InvalidInput.invalidDuration }
-        try commit { $0.seconds = seconds }
     }
 
     func save(_ round: Round, game id: UUID, replacing index: Int? = nil) throws {

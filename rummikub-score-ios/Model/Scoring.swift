@@ -101,6 +101,7 @@ struct Game: Identifiable, Codable {
     var id = UUID()
     var created = Date()
     let names: Four<String>
+    var seconds: Int?
     var rounds: [Round] = []
 
     var totals: Four<Int> {

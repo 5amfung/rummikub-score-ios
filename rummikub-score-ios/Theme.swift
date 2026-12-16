@@ -36,10 +36,11 @@ struct ActionStyle: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
     var primary = false
     var height: CGFloat = 54
+    var font: Font = .headline
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.headline)
+            .font(font)
             .lineLimit(1).minimumScaleFactor(0.7)
             .foregroundStyle(primary && enabled ? Color.ink : Color.ivory.opacity(enabled ? 1 : 0.66))
             .frame(maxWidth: .infinity, minHeight: height)

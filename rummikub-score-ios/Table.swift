@@ -21,9 +21,7 @@ struct Table: View {
     }
 
     @ViewBuilder private var upright: some View {
-        if session.screen == .duration {
-            DurationEditor(session: session, tabletop: tabletop)
-        } else if let game = session.game {
+        if let game = session.game {
             if session.active {
                 Scoreboard(game: game, clock: session.clock)
             } else {
@@ -64,7 +62,7 @@ struct Table: View {
             Play(session: session, game: game, tabletop: tabletop)
         } else {
             VStack(spacing: 0) {
-                if tabletop && session.active && session.screen != .duration {
+                if tabletop && session.active {
                     TimerControls(session: session, compact: true)
                         .padding(.horizontal, 16).padding(.top, 4)
                 }
@@ -84,12 +82,6 @@ struct Table: View {
                        correcting: true, cancel: session.cancelEntry, save: session.saveEntry)
         case .rounds: RoundHistory(game: game, session: session)
         case .standings: Results(session: session, game: game, tabletop: tabletop)
-        case .duration:
-            if tabletop {
-                TileFan().frame(maxHeight: .infinity)
-            } else {
-                DurationEditor(session: session, tabletop: tabletop)
-            }
         default: EmptyView()
         }
     }
@@ -123,9 +115,6 @@ private struct Play: View {
                 HStack(spacing: 10) {
                     Button("End Round", systemImage: "checkmark.circle") { session.scoreRound() }
                     Button("Round History", systemImage: "list.number", action: session.showRounds)
-                    if tabletop {
-                        DurationButton(session: session, size: actionHeight)
-                    }
                 }
                 .buttonStyle(ActionStyle(height: actionHeight))
             }
@@ -262,77 +251,15 @@ private struct TimerControls: View {
 
     var body: some View {
         let clock = session.clock
-        let height: CGFloat = compact ? 46 : 68
+        let height: CGFloat = compact ? 46 : 96
+        let font: Font = compact ? .headline : .title2.bold()
         HStack(spacing: 10) {
             Button(clock.action, systemImage: clock.running ? "pause.fill" : "play.fill") {
                 session.clock.toggle()
             }
-            .buttonStyle(ActionStyle(primary: true, height: height))
+            .buttonStyle(ActionStyle(primary: true, height: height, font: font))
             Button("Reset", systemImage: "arrow.counterclockwise") { session.clock.reset() }
-                .buttonStyle(ActionStyle(height: height))
-                .frame(maxWidth: compact ? 145 : 110)
-            if session.screen == .play {
-                DurationButton(session: session, size: height)
-            }
+                .buttonStyle(ActionStyle(height: height, font: font))
         }
-    }
-}
-
-private struct DurationButton: View {
-    let session: Session
-    let size: CGFloat
-
-    var body: some View {
-        Button("Turn duration", systemImage: "timer", action: session.showDuration)
-            .labelStyle(.iconOnly)
-            .buttonStyle(ActionStyle(height: size))
-            .frame(width: size)
-            .accessibilityValue("\(session.clock.duration) seconds")
-    }
-}
-
-private struct DurationEditor: View {
-    @Bindable var session: Session
-    let tabletop: Bool
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: tabletop ? 12 : 20) {
-                if tabletop {
-                    HStack {
-                        BackButton(title: "Cancel", back: session.backToGame)
-                        Spacer()
-                        Text("Turn Duration").font(.title.bold())
-                    }
-                } else {
-                    BackButton(title: "Cancel", back: session.backToGame)
-                    Text("Turn Duration").font(.title.bold())
-                }
-                HStack {
-                    TextField("Seconds", text: $session.durationText)
-                        .keyboardType(.numberPad)
-                        .font(.largeTitle.bold().monospacedDigit())
-                    Text("seconds").foregroundStyle(.ivory.opacity(0.76))
-                }
-                .padding().surface()
-                HStack {
-                    ForEach([30, 60, 90, 120], id: \.self) { value in
-                        Button("\(value)s") { session.durationText = String(value) }
-                            .buttonStyle(ActionStyle(height: 44))
-                    }
-                }
-                Text("Enter at least 30 seconds. Saving resets this turn.")
-                    .font(.subheadline).foregroundStyle(.ivory.opacity(0.76))
-                let seconds = session.enteredDuration ?? 0
-                Button("Save Duration") { session.configure(seconds: seconds) }
-                    .buttonStyle(ActionStyle(primary: true))
-                    .disabled(seconds < 30)
-            }
-            .padding(.horizontal, 20)
-            .padding(.vertical, tabletop ? 6 : 20)
-            .frame(maxWidth: 520)
-            .frame(maxWidth: .infinity)
-        }
-        .scrollDismissesKeyboard(.interactively)
     }
 }
