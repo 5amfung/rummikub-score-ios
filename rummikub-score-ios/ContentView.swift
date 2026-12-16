@@ -64,6 +64,9 @@ struct ContentView: View {
                 audio.send(.stop)
             }
         }
+        .onChange(of: session?.clock.seconds == 0) { _, expired in
+            if !expired && session?.clock.running == false { audio.send(.stop) }
+        }
         .onDisappear(perform: pause)
         .task(id: session?.clock.nextTick) {
             guard let session, let next = session.clock.nextTick else { return }
