@@ -70,14 +70,7 @@ struct Table: View {
         case .correct(let index):
             ScoreEntry(names: game.names, draft: $session.draft, number: index + 1,
                        tabletop: tabletop, correcting: true, cancel: session.cancelEntry, save: session.saveEntry)
-        case .rounds:
-            VStack(spacing: 0) {
-                if tabletop && session.active {
-                    TimerControls(session: session, compact: true)
-                        .padding(.horizontal, 16).padding(.top, 4)
-                }
-                RoundHistory(game: game, session: session, tabletop: tabletop)
-            }
+        case .rounds: RoundHistory(game: game, session: session, tabletop: tabletop)
         case .standings: Results(session: session, game: game, tabletop: tabletop)
         default: EmptyView()
         }

@@ -401,18 +401,26 @@ private func withStore(_ verify: (Scorebook, URL) throws -> Void) throws {
     }
 }
 
-@Test func tabletopControlsContinueThroughReturnToPlay() throws {
+@Test func roundHistoryKeepsTheTurnPausedUntilResumed() throws {
     try withStore { book, _ in
         try book.start(names, seconds: 75)
         let session = Session(book: book)
         session.open(book.games[0])
+        session.clock.toggle(at: .now - .milliseconds(12_250))
         session.showRounds()
-        session.clock.toggle()
-        let tick = session.clock.nextTick
+        #expect(session.screen == .rounds)
+        #expect(session.clock.status == "Paused")
+        #expect(session.clock.seconds == 63)
+
         session.backToGame()
         #expect(session.screen == .play)
+        #expect(session.clock.action == "Resume")
+        #expect(session.clock.seconds == 63)
+
+        let resume = ContinuousClock.now + .seconds(90)
+        session.clock.toggle(at: resume)
         #expect(session.clock.running)
-        #expect(session.clock.nextTick == tick)
-        #expect(session.clock.seconds == 75)
+        _ = session.clock.tick(at: resume + .milliseconds(750))
+        #expect(session.clock.seconds == 62)
     }
 }

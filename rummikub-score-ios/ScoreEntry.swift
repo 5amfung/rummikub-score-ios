@@ -46,6 +46,7 @@ struct ScoreEntry: View {
                     if tabletop { feedback }
                     undoButtons
                 }
+                .padding(.top, tabletop ? 10 : 0)
                 keypad
                 if !tabletop { saveButton }
             }
@@ -206,7 +207,7 @@ struct RoundHistory: View {
                 ContentUnavailableView("No rounds yet", systemImage: "list.number",
                                        description: Text("Saved rounds will appear here."))
             } else {
-                ScrollView {
+                HistoryScrollView {
                     LazyVStack(spacing: 12) {
                         ForEach(game.rounds.indices.reversed(), id: \.self) { index in
                             let round = game.rounds[index]
