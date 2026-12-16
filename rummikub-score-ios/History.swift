@@ -1,14 +1,44 @@
 import SwiftUI
 
-struct GameHistory: View {
-    let session: Session
-    let tabletop: Bool
+struct HistoryScrollView<Content: View>: View {
+    @ViewBuilder let content: Content
     @State private var overflow = Overflow()
 
     private struct Overflow: Equatable {
         var top = false
         var bottom = false
     }
+
+    var body: some View {
+        ScrollView {
+            content.padding(.vertical, 4)
+        }
+        .scrollIndicators(.hidden)
+        .onScrollGeometryChange(for: Overflow.self) { geometry in
+            Overflow(top: geometry.visibleRect.minY > 0.5,
+                     bottom: geometry.visibleRect.maxY < geometry.contentSize.height - 0.5)
+        } action: { _, value in
+            overflow = value
+        }
+        .mask {
+            VStack(spacing: 0) {
+                if overflow.top {
+                    LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
+                        .frame(height: 32)
+                }
+                Color.black
+                if overflow.bottom {
+                    LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
+                        .frame(height: 32)
+                }
+            }
+        }
+    }
+}
+
+struct GameHistory: View {
+    let session: Session
+    let tabletop: Bool
 
     var body: some View {
         VStack(spacing: 12) {
@@ -40,34 +70,13 @@ struct GameHistory: View {
                     .frame(maxHeight: .infinity)
                 }
             } else {
-                ScrollView {
+                HistoryScrollView {
                     LazyVStack(spacing: 14) {
                         ForEach(session.book.games) { game in
                             Button(action: withHaptic { session.open(game) }) {
                                 GameCard(game: game, active: session.book.activeID == game.id, tabletop: tabletop)
                             }
                             .accessibilityHint("Review scores and rounds")
-                        }
-                    }
-                    .padding(.vertical, 4)
-                }
-                .scrollIndicators(.hidden)
-                .onScrollGeometryChange(for: Overflow.self) { geometry in
-                    Overflow(top: geometry.visibleRect.minY > 0.5,
-                             bottom: geometry.visibleRect.maxY < geometry.contentSize.height - 0.5)
-                } action: { _, value in
-                    overflow = value
-                }
-                .mask {
-                    VStack(spacing: 0) {
-                        if overflow.top {
-                            LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
-                                .frame(height: 32)
-                        }
-                        Color.black
-                        if overflow.bottom {
-                            LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
-                                .frame(height: 32)
                         }
                     }
                 }
