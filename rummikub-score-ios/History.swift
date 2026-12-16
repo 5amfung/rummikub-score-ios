@@ -2,30 +2,37 @@ import SwiftUI
 
 struct GameHistory: View {
     let session: Session
+    let tabletop: Bool
 
     var body: some View {
         VStack(spacing: 12) {
-            HStack {
-                Text("Game History").font(.largeTitle.bold()).minimumScaleFactor(0.8)
-                Spacer()
-                if !session.book.games.isEmpty {
-                    Text("\(session.book.games.count)").font(.headline.monospacedDigit())
-                        .padding(.horizontal, 14).padding(.vertical, 7).surface()
+            if !tabletop {
+                HStack {
+                    Text("Game History").font(.largeTitle.bold()).minimumScaleFactor(0.8)
+                    Spacer()
+                    if !session.book.games.isEmpty {
+                        Text("\(session.book.games.count)").font(.headline.monospacedDigit())
+                            .padding(.horizontal, 14).padding(.vertical, 7).surface()
+                    }
                 }
             }
             if session.book.games.isEmpty {
-                ViewThatFits(in: .vertical) {
-                    VStack(spacing: 26) {
-                        TileFan()
+                if tabletop {
+                    invitation.frame(maxHeight: .infinity)
+                } else {
+                    ViewThatFits(in: .vertical) {
+                        VStack(spacing: 26) {
+                            TileFan()
+                            invitation
+                        }
+                        HStack(spacing: 12) {
+                            TileFan()
+                            invitation
+                        }
                         invitation
                     }
-                    HStack(spacing: 12) {
-                        TileFan()
-                        invitation
-                    }
-                    invitation
+                    .frame(maxHeight: .infinity)
                 }
-                .frame(maxHeight: .infinity)
             } else {
                 ScrollView {
                     LazyVStack(spacing: 14) {
@@ -50,7 +57,7 @@ struct GameHistory: View {
         VStack(spacing: 8) {
             Text("Ready for a game?").font(.title2.bold())
             Text("Keep score and time each turn for four players.")
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.ivory.opacity(0.76))
                 .frame(maxWidth: 260)
         }
         .multilineTextAlignment(.center)
@@ -68,9 +75,9 @@ private struct GameCard: View {
                     .font(.subheadline.bold())
                     .foregroundStyle(active ? Color.mintLeaf : Color.ivory)
                 Text(game.rounds.count == 1 ? "1 round" : "\(game.rounds.count) rounds")
-                    .font(.subheadline).foregroundStyle(.secondary)
+                    .font(.subheadline).foregroundStyle(.ivory.opacity(0.76))
                 Spacer()
-                Image(systemName: "chevron.right").foregroundStyle(.secondary)
+                Image(systemName: "chevron.right").foregroundStyle(.ivory.opacity(0.76))
             }
             let totals = game.totals
             HStack(spacing: 6) {
@@ -85,7 +92,7 @@ private struct GameCard: View {
                 }
             }
             Text(game.created.formatted(date: .abbreviated, time: .shortened))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.caption).foregroundStyle(.ivory.opacity(0.76))
         }
         .padding(16)
         .surface(active ? .mintLeaf.opacity(0.1) : .white.opacity(0.06))
@@ -94,30 +101,33 @@ private struct GameCard: View {
 
 struct Setup: View {
     @Bindable var session: Session
+    let tabletop: Bool
     @FocusState private var focused: Seat?
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 BackButton(title: "Game History", back: session.history)
-                Text("New Game").font(.largeTitle.bold())
-                Text("Player names").font(.headline).foregroundStyle(.secondary)
-                ForEach(Seat.allCases, id: \.self) { seat in
-                    HStack(spacing: 14) {
-                        SeatBadge(seat: seat)
-                        TextField("Player \(seat.rawValue + 1)", text: $session.names[seat])
-                            .font(.title3.weight(.semibold))
-                            .textInputAutocapitalization(.words)
-                            .autocorrectionDisabled()
-                            .focused($focused, equals: seat)
-                            .submitLabel(seat == .fourth ? .done : .next)
-                            .onSubmit { focused = Seat(rawValue: seat.rawValue + 1) }
+                if !tabletop { Text("New Game").font(.largeTitle.bold()) }
+                Text("Player names").font(.headline).foregroundStyle(.ivory.opacity(0.76))
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: tabletop ? 2 : 1), spacing: 14) {
+                    ForEach(Seat.allCases, id: \.self) { seat in
+                        HStack(spacing: 14) {
+                            SeatBadge(seat: seat)
+                            TextField("Player \(seat.rawValue + 1)", text: $session.names[seat])
+                                .font(.title3.weight(.semibold))
+                                .textInputAutocapitalization(.words)
+                                .autocorrectionDisabled()
+                                .focused($focused, equals: seat)
+                                .submitLabel(seat == .fourth ? .done : .next)
+                                .onSubmit { focused = Seat(rawValue: seat.rawValue + 1) }
+                        }
+                        .padding(12).surface()
                     }
-                    .padding(12).surface()
                 }
                 if session.book.activeID != nil {
                     Text("Starting a new game finishes your current game.")
-                        .font(.footnote).foregroundStyle(.secondary)
+                        .font(.footnote).foregroundStyle(.ivory.opacity(0.76))
                 }
                 Button("Start Game", systemImage: "play.fill", action: session.start)
                     .buttonStyle(ActionStyle(primary: true))
@@ -133,43 +143,57 @@ struct Setup: View {
 struct Results: View {
     let session: Session
     let game: Game
+    let tabletop: Bool
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 BackButton(title: "Game History", back: session.history)
-                Text("Final Standings").font(.largeTitle.bold())
-                Text(game.created.formatted(date: .abbreviated, time: .shortened))
-                    .foregroundStyle(.secondary)
-                ForEach(game.standings, id: \.seat) { standing in
-                    HStack(spacing: 12) {
-                        SeatBadge(seat: standing.seat)
-                        Text(game.names[standing.seat]).font(.headline)
-                        Spacer()
-                        if let medal = standing.medal {
-                            Image(systemName: "medal.fill")
-                                .font(.title)
-                                .foregroundStyle(medal.color)
-                                .accessibilityLabel("\(String(describing: medal)) medal")
-                        }
-                        Text(standing.total.signedPoints)
-                            .font(.title.bold().monospacedDigit())
-                            .foregroundStyle(standing.seat.color)
-                            .lineLimit(1).minimumScaleFactor(0.6)
-                    }
-                    .padding(16)
-                    .surface()
-                    .accessibilityElement(children: .combine)
-                }
+                if !tabletop { Standings(game: game, compact: false) }
                 Button("Round History", systemImage: "list.number", action: session.showRounds)
                     .buttonStyle(ActionStyle())
                 Button("Continue Game", systemImage: "play.fill") { session.setActive(true) }
                     .buttonStyle(ActionStyle(primary: true))
                 if session.book.activeID != nil {
-                    Text("Continuing finishes your current game.").font(.footnote).foregroundStyle(.secondary)
+                    Text("Continuing finishes your current game.").font(.footnote).foregroundStyle(.ivory.opacity(0.76))
                 }
             }
             .padding(20).frame(maxWidth: 580)
+        }
+    }
+}
+
+struct Standings: View {
+    let game: Game
+    let compact: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: compact ? 6 : 14) {
+            Text("Final Standings").font(.largeTitle.bold())
+            Text(game.created.formatted(date: .abbreviated, time: .shortened))
+                .foregroundStyle(.ivory.opacity(0.76))
+            ForEach(game.standings, id: \.seat) { standing in
+                HStack(spacing: 12) {
+                    SeatBadge(seat: standing.seat)
+                    Text(game.names[standing.seat]).font(.headline)
+                        .lineLimit(1).minimumScaleFactor(0.5)
+                    Spacer()
+                    if let medal = standing.medal {
+                        Label(String(describing: medal).capitalized, systemImage: "medal.fill")
+                            .font(.subheadline.bold())
+                            .fixedSize()
+                            .foregroundStyle(medal.color)
+                            .accessibilityLabel("\(String(describing: medal)) medal")
+                    }
+                    Text(standing.total.signedPoints)
+                        .font(.title.bold().monospacedDigit())
+                        .foregroundStyle(standing.seat.color)
+                        .lineLimit(1).minimumScaleFactor(0.6)
+                }
+                .padding(compact ? 8 : 16)
+                .surface()
+                .accessibilityElement(children: .combine)
+            }
         }
     }
 }

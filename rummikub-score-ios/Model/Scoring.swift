@@ -80,6 +80,7 @@ struct Draft {
     mutating func add(_ value: Int) { taps[selected].append(value) }
     mutating func backspace() { _ = taps[selected].popLast() }
     mutating func clear() { taps[selected].removeAll() }
+    var selectedTiles: [Int] { taps[selected] }
     var canUndo: Bool { !taps[selected].isEmpty }
 
     private var penalties: Four<Int> {

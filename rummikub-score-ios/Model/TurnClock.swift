@@ -1,6 +1,8 @@
 struct TurnClock: Equatable {
-    enum Cue: Equatable {
-        case warning, say(Int), buzzer
+    enum Cue: String, CaseIterable, Sendable {
+        case warning = "TurnWarning"
+        case beep = "TurnBeep"
+        case buzzer = "TurnBuzzer"
     }
 
     private enum Phase: Equatable {
@@ -73,7 +75,7 @@ struct TurnClock: Equatable {
         let crossedWarning = seconds > 15 && next <= 15
         seconds = next
         switch next {
-        case 1...5: return .say(next)
+        case 1...5: return .beep
         case 0:
             phase = .expired
             return .buzzer

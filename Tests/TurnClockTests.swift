@@ -24,7 +24,7 @@ import Testing
     var clock = TurnClock(seconds: 30)
     clock.toggle(at: start)
     let cues = (0...60).compactMap { clock.tick(at: start + .milliseconds(500 * $0)) }
-    #expect(cues == [.warning, .say(5), .say(4), .say(3), .say(2), .say(1), .buzzer])
+    #expect(cues == [.warning, .beep, .beep, .beep, .beep, .beep, .buzzer])
     #expect(clock.seconds == 0)
     #expect(!clock.running)
     clock.pause(at: start + .seconds(40))
@@ -45,4 +45,24 @@ import Testing
     #expect(clock.tick(at: start + .seconds(17)) == nil)
     #expect(clock.tick(at: start + .seconds(31)) == .buzzer)
     #expect(clock.nextTick == nil)
+}
+
+@Test func beepsMatchTheDisplayedSecondAcrossPause() {
+    let start = ContinuousClock.now
+    var clock = TurnClock(seconds: 30)
+    clock.toggle(at: start)
+    #expect(clock.tick(at: start + .seconds(15)) == .warning)
+    #expect(clock.tick(at: start + .seconds(25)) == .beep)
+    #expect(clock.seconds == 5)
+    clock.pause(at: start + .milliseconds(25_500))
+    clock.toggle(at: start + .milliseconds(35_500))
+    #expect(clock.tick(at: start + .milliseconds(35_999)) == nil)
+    for remaining in (1...4).reversed() {
+        let now = start + .seconds(40 - remaining)
+        #expect(clock.tick(at: now) == .beep)
+        #expect(clock.seconds == remaining)
+        #expect(clock.tick(at: now) == nil)
+    }
+    #expect(clock.tick(at: start + .seconds(40)) == .buzzer)
+    #expect(clock.seconds == 0)
 }

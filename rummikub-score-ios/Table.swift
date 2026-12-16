@@ -2,33 +2,55 @@ import SwiftUI
 
 struct Table: View {
     let session: Session
+    let tabletop: Bool
 
     var body: some View {
-        GeometryReader { geometry in
-            let split = geometry.reservedRegions(kind: .division).contains { $0.frame.width > $0.frame.height }
-            Group {
-                if split, let game = session.game {
-                    ArrangementView {
-                        Scoreboard(game: game, clock: session.clock, finished: !session.active)
-                            .padding(.horizontal, 20)
-                            .padding(.vertical, 8)
-                    } secondary: {
-                        panel(game: game, tabletop: true)
-                    }
-                    .arrangementViewStyle(.split.axes(.vertical))
-                } else if let game = session.game {
-                    panel(game: game, tabletop: false)
-                } else if session.screen == .setup {
-                    Setup(session: session)
-                } else {
-                    GameHistory(session: session)
-                }
+        if tabletop {
+            ArrangementView {
+                upright
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 8)
+            } secondary: {
+                controls.frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .arrangementViewStyle(.split.axes(.vertical))
+        } else {
+            controls
         }
     }
 
-    @ViewBuilder private func panel(game: Game, tabletop: Bool) -> some View {
+    @ViewBuilder private var upright: some View {
+        if let game = session.game {
+            if session.active {
+                Scoreboard(game: game, clock: session.clock)
+            } else {
+                Standings(game: game, compact: true)
+            }
+        } else if session.screen == .setup {
+            VStack(spacing: 22) {
+                Text("New Game").font(.largeTitle.bold())
+                PlayerTotals(names: session.names, totals: Four { _ in 0 }, wide: true, tight: false)
+            }
+        } else {
+            VStack(spacing: 20) {
+                TileFan()
+                Text("Game History").font(.largeTitle.bold())
+            }
+        }
+    }
+
+    @ViewBuilder private var controls: some View {
+        if let game = session.game {
+            panel(game: game)
+        } else if session.screen == .setup {
+            Setup(session: session, tabletop: tabletop)
+        } else {
+            GameHistory(session: session, tabletop: tabletop)
+        }
+    }
+
+    @ViewBuilder private func panel(game: Game) -> some View {
         if session.screen == .play {
             Play(session: session, game: game, tabletop: tabletop)
         } else {
@@ -36,7 +58,6 @@ struct Table: View {
                 if tabletop && session.active && session.screen != .duration {
                     TimerControls(session: session, compact: true)
                         .padding(.horizontal, 16).padding(.top, 4)
-                        .onDisappear { session.clock.pause() }
                 }
                 details(game: game)
             }
@@ -53,7 +74,7 @@ struct Table: View {
             ScoreEntry(names: game.names, draft: $session.draft, number: index + 1,
                        correcting: true, cancel: session.cancelEntry, save: session.saveEntry)
         case .rounds: RoundHistory(game: game, session: session)
-        case .standings: Results(session: session, game: game)
+        case .standings: Results(session: session, game: game, tabletop: tabletop)
         case .duration: DurationEditor(session: session)
         default: EmptyView()
         }
@@ -83,7 +104,7 @@ private struct Play: View {
                 } else {
                     Scoreboard(game: game, clock: session.clock)
                 }
-                TimerControls(session: session, compact: compact)
+                TimerControls(session: session, compact: compact && !tabletop)
                 HStack(spacing: 10) {
                     Button("End Round", systemImage: "checkmark.circle") { session.scoreRound() }
                     Button("Round History", systemImage: "list.number", action: session.showRounds)
@@ -102,42 +123,45 @@ private struct Play: View {
 private struct Scoreboard: View {
     let game: Game
     let clock: TurnClock
-    var finished = false
 
     var body: some View {
         GeometryReader { geometry in
             let wide = geometry.size.width > 510 || geometry.size.height < 320
             let tight = geometry.size.height < 245
-            let totals = game.totals
             VStack(spacing: tight ? 5 : 14) {
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 9), count: wide ? 4 : 2),
-                          spacing: 9) {
-                    ForEach(Seat.allCases, id: \.self) { seat in
-                        VStack(alignment: .leading, spacing: tight ? 0 : 6) {
-                            HStack(spacing: 6) {
-                                Circle().fill(seat.color).frame(width: 8, height: 8)
-                                Text(game.names[seat]).font(.headline)
-                            }
-                            Text(totals[seat].signedPoints)
-                                .font(.system(size: tight ? 31 : 42, weight: .bold, design: .rounded))
-                                .monospacedDigit()
-                                .foregroundStyle(seat.color)
-                        }
-                        .lineLimit(1).minimumScaleFactor(0.55)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, tight ? 9 : 14)
-                        .padding(.vertical, tight ? 5 : 12)
-                        .surface(seat.color.opacity(0.095), radius: 16)
-                        .accessibilityElement(children: .combine)
+                PlayerTotals(names: game.names, totals: game.totals, wide: wide, tight: tight)
+                Countdown(clock: clock)
+            }
+        }
+    }
+}
+
+private struct PlayerTotals: View {
+    let names: Four<String>
+    let totals: Four<Int>
+    let wide: Bool
+    let tight: Bool
+
+    var body: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 9), count: wide ? 4 : 2),
+                  spacing: 9) {
+            ForEach(Seat.allCases, id: \.self) { seat in
+                VStack(alignment: .leading, spacing: tight ? 0 : 6) {
+                    HStack(spacing: 6) {
+                        Circle().fill(seat.color).frame(width: 8, height: 8)
+                        Text(names[seat].isEmpty ? "Player \(seat.rawValue + 1)" : names[seat]).font(.headline)
                     }
+                    Text(totals[seat].signedPoints)
+                        .font(.system(size: tight ? 31 : 42, weight: .bold, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundStyle(seat.color)
                 }
-                if finished {
-                    Spacer()
-                    Text("Final Standings").font(.title.bold())
-                    Spacer()
-                } else {
-                    Countdown(clock: clock)
-                }
+                .lineLimit(1).minimumScaleFactor(0.55)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, tight ? 9 : 14)
+                .padding(.vertical, tight ? 5 : 12)
+                .surface(seat.color.opacity(0.095), radius: 16)
+                .accessibilityElement(children: .combine)
             }
         }
     }
@@ -163,7 +187,7 @@ private struct Countdown: View {
                         .foregroundStyle(color)
                 }
                 Text(clock.seconds.time)
-                    .font(.system(size: min(geometry.size.width * 0.36, geometry.size.height * (compact ? 0.72 : 0.54)),
+                    .font(.system(size: min(geometry.size.width * 0.48, geometry.size.height * (compact ? 0.72 : 0.66)),
                                   weight: .bold, design: .rounded))
                     .monospacedDigit().lineLimit(1).minimumScaleFactor(0.25)
                     .foregroundStyle(color)
@@ -215,7 +239,7 @@ private struct DurationEditor: View {
                     TextField("Seconds", text: $session.durationText)
                         .keyboardType(.numberPad)
                         .font(.largeTitle.bold().monospacedDigit())
-                    Text("seconds").foregroundStyle(.secondary)
+                    Text("seconds").foregroundStyle(.ivory.opacity(0.76))
                 }
                 .padding().surface()
                 HStack {
@@ -225,7 +249,7 @@ private struct DurationEditor: View {
                     }
                 }
                 Text("Enter at least 30 seconds. Saving resets this turn.")
-                    .font(.subheadline).foregroundStyle(.secondary)
+                    .font(.subheadline).foregroundStyle(.ivory.opacity(0.76))
                 let seconds = Int(session.durationText) ?? 0
                 Button("Save Duration") { session.configure(seconds: seconds) }
                     .buttonStyle(ActionStyle(primary: true))

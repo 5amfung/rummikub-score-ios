@@ -15,6 +15,7 @@ struct ScoreEntry: View {
     var body: some View {
         GeometryReader { geometry in
             let compact = geometry.size.height < 510 && geometry.size.width >= 540
+            let roomy = compact && geometry.size.height >= 350
             ScrollView {
                 VStack(spacing: compact ? 6 : 16) {
                     HStack {
@@ -44,10 +45,24 @@ struct ScoreEntry: View {
                                 undoButtons
                             }
                         }
-                        keys(compact: compact)
+                        if roomy || !compact {
+                            HStack {
+                                if roomy {
+                                    Text("Penalty for \(names[draft.selected])")
+                                        .font(.headline)
+                                        .foregroundStyle(draft.selected.color)
+                                }
+                                Text(draft.canUndo ? draft.selectedTiles.map(String.init).joined(separator: " + ") : "Tap tiles to add points")
+                                    .font(.subheadline.monospacedDigit())
+                                    .lineLimit(1).truncationMode(.head)
+                                    .foregroundStyle(.ivory.opacity(0.8))
+                                Spacer(minLength: 0)
+                            }
+                        }
+                        keys(compact: compact, height: roomy ? 64 : compact ? 44 : 54)
                         if !compact {
                             Text("Tap the winner’s crown to change the winner.")
-                                .font(.footnote).foregroundStyle(.secondary)
+                                .font(.footnote).foregroundStyle(.ivory.opacity(0.76))
                             saveButton
                         }
                     }
@@ -116,14 +131,21 @@ struct ScoreEntry: View {
         }
     }
 
-    private func keys(compact: Bool) -> some View {
+    private func keys(compact: Bool, height: CGFloat) -> some View {
         let values = Array(1...13) + [20, 30, 100]
         return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: compact ? 8 : 4),
                          spacing: compact ? 7 : 10) {
             ForEach(values, id: \.self) { value in
-                Button(value > 13 ? "+\(value)" : String(value)) { draft.add(value) }
-                    .buttonStyle(TileKeyStyle(shortcut: value > 13, compact: compact))
-                    .accessibilityLabel(value == 30 ? "Add 30, joker" : "Add \(value)")
+                Button { draft.add(value) } label: {
+                    VStack(spacing: 0) {
+                        Text(value > 13 ? "+\(value)" : String(value))
+                        if value == 30 {
+                            Text("JOKER").font(.system(size: 10, weight: .bold))
+                        }
+                    }
+                }
+                .buttonStyle(TileKeyStyle(shortcut: value > 13, height: height))
+                .accessibilityLabel(value == 30 ? "Add 30, joker" : "Add \(value)")
             }
         }
         .sensoryFeedback(.selection, trigger: draft.scores[draft.selected])
@@ -132,17 +154,20 @@ struct ScoreEntry: View {
 
 private struct TileKeyStyle: ButtonStyle {
     let shortcut: Bool
-    let compact: Bool
+    let height: CGFloat
 
     func makeBody(configuration: Configuration) -> some View {
         let down = configuration.isPressed
         configuration.label
-            .font(.system(size: compact ? 21 : 25, weight: .heavy, design: .rounded))
+            .font(.system(size: height < 50 ? 21 : 25, weight: .heavy, design: .rounded))
             .lineLimit(1).minimumScaleFactor(0.72)
             .foregroundStyle(.ink)
-            .frame(maxWidth: .infinity, minHeight: compact ? 44 : 54)
-            .background((shortcut ? Color.honey : Color.ivory).gradient, in: .rect(cornerRadius: 11))
-            .shadow(color: shortcut ? .brown : Color(white: 0.62), radius: 0, y: down ? 0 : 3)
+            .frame(maxWidth: .infinity, minHeight: height)
+            .background {
+                RoundedRectangle(cornerRadius: 11)
+                    .fill((shortcut ? Color.honey : Color.ivory).gradient)
+                    .shadow(color: shortcut ? .brown : Color(white: 0.62), radius: 0, y: down ? 0 : 3)
+            }
             .offset(y: down ? 3 : 0)
     }
 }

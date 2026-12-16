@@ -21,7 +21,7 @@ extension Seat {
 
 extension Int {
     var signedPoints: String { self > 0 ? "+\(self)" : String(self).replacingOccurrences(of: "-", with: "−") }
-    var time: String { String(format: "%02ld:%02ld", self / 60, self % 60) }
+    var time: String { String(format: "%ld:%02ld", self / 60, self % 60) }
 }
 
 struct Felt: View {
