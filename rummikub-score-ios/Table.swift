@@ -103,7 +103,7 @@ private struct Play: View {
                     Spacer()
                     Button("End Game") { session.setActive(false) }
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.coral).frame(minHeight: 44)
+                        .foregroundStyle(.urgent).frame(minHeight: 44)
                 }
                 if tabletop {
                     TabletopTimer(session: session)
@@ -154,19 +154,19 @@ private struct PlayerTotals: View {
             ForEach(Seat.allCases, id: \.self) { seat in
                 VStack(alignment: .leading, spacing: tight ? 0 : 6) {
                     HStack(spacing: 6) {
-                        Circle().fill(seat.color).frame(width: 8, height: 8)
+                        Circle().frame(width: 8, height: 8)
                         Text(names[seat]).font(.headline)
                     }
                     Text(totals[seat].signedPoints)
                         .font(.system(size: tight ? 31 : 42, weight: .bold, design: .rounded))
                         .monospacedDigit()
-                        .foregroundStyle(seat.color)
                 }
                 .lineLimit(1).minimumScaleFactor(0.55)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, tight ? 9 : 14)
                 .padding(.vertical, tight ? 5 : 12)
-                .surface(seat.color.opacity(0.095), radius: 16)
+                .foregroundStyle(seat.colors.ink)
+                .surface(seat.colors.fill, radius: 16)
                 .accessibilityElement(children: .combine)
             }
         }
@@ -178,9 +178,9 @@ private struct Countdown: View {
 
     private var color: Color {
         switch clock.seconds {
-        case ...5: .coral
-        case ...15: .honey
-        default: .ivory
+        case ...5: .urgent
+        case ...15: .warning
+        default: .ink
         }
     }
 
@@ -200,7 +200,7 @@ private struct Countdown: View {
                     .foregroundStyle(color)
                     .accessibilityLabel("\(clock.status), \(clock.seconds) seconds")
                 ProgressView(value: Double(clock.seconds), total: Double(clock.duration))
-                    .tint(clock.seconds <= 15 ? color : .mintLeaf)
+                    .tint(.seaGreen)
                     .accessibilityHidden(true)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -216,17 +216,17 @@ private struct TabletopTimer: View {
             let size = min(geometry.size.height * 0.21, geometry.size.width * 0.065)
             let clock = session.clock
             HStack(spacing: 14) {
-                button(clock.action, icon: clock.running ? "pause.fill" : "play.fill", size: size, primary: true) {
+                button(clock.action, icon: clock.running ? "pause.fill" : "play.fill", size: size, colors: .primary) {
                     session.clock.toggle()
                 }
-                button("Reset", icon: "arrow.counterclockwise", size: size) {
+                button("Reset", icon: "arrow.counterclockwise", size: size, colors: .reset) {
                     session.clock.reset()
                 }
             }
         }
     }
 
-    private func button(_ title: String, icon: String, size: CGFloat, primary: Bool = false,
+    private func button(_ title: String, icon: String, size: CGFloat, colors: TileColors,
                         action: @escaping () -> Void) -> some View {
         Button(action: action) {
             VStack(spacing: size * 0.3) {
@@ -237,9 +237,9 @@ private struct TabletopTimer: View {
                     .font(.system(size: size, weight: .heavy, design: .rounded))
                     .lineLimit(1).minimumScaleFactor(0.7)
             }
-            .foregroundStyle(primary ? Color.ink : .ivory)
+            .foregroundStyle(colors.ink)
             .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity)
-            .background(primary ? Color.mintLeaf : Color.white.opacity(0.12), in: .rect(cornerRadius: 24))
+            .surface(colors.fill, radius: 24)
             .contentShape(.rect)
         }
     }
@@ -257,9 +257,9 @@ private struct TimerControls: View {
             Button(clock.action, systemImage: clock.running ? "pause.fill" : "play.fill") {
                 session.clock.toggle()
             }
-            .buttonStyle(ActionStyle(primary: true, height: height, font: font))
+            .buttonStyle(ActionStyle(colors: .primary, height: height, font: font))
             Button("Reset", systemImage: "arrow.counterclockwise") { session.clock.reset() }
-                .buttonStyle(ActionStyle(height: height, font: font))
+                .buttonStyle(ActionStyle(colors: .reset, height: height, font: font))
         }
     }
 }
