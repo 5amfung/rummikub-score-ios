@@ -167,15 +167,16 @@ struct Setup: View {
                 } else {
                     BackButton(title: "Game History", back: session.history)
                     Text("New Game").font(.largeTitle.bold())
-                    Text("Player names").font(.headline).foregroundStyle(.ink.opacity(0.76))
+                    Text("Player names").font(.title3.bold()).foregroundStyle(.ink.opacity(0.76))
                 }
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: tabletop ? 2 : 1),
                           spacing: tabletop ? 10 : 14) {
                     ForEach(Seat.allCases, id: \.self) { seat in
                         HStack(spacing: 14) {
-                            SeatBadge(seat: seat)
+                            SeatBadge(seat: seat, large: tabletop)
                             TextField("Player \(seat.rawValue + 1)", text: $session.names[seat])
-                                .font(.title3.weight(.semibold))
+                                .font(tabletop ? .title.bold() : .title2.bold())
+                                .frame(minHeight: 44)
                                 .textInputAutocapitalization(.words)
                                 .autocorrectionDisabled()
                                 .focused($focused, equals: seat)
@@ -186,30 +187,31 @@ struct Setup: View {
                     }
                 }
                 HStack {
-                    Text("Turn duration").font(.headline)
+                    Text("Turn duration").font(tabletop ? .title2.bold() : .title3.bold())
                     Spacer()
                     TextField("Seconds", text: $session.durationText)
                         .accessibilityLabel("Turn duration in seconds")
                         .keyboardType(.numberPad)
-                        .font(.title3.bold().monospacedDigit())
+                        .font(.title2.bold().monospacedDigit())
                         .multilineTextAlignment(.center)
-                        .frame(width: 84, height: 44)
+                        .frame(width: 90, height: 52)
                         .surface(.cream, radius: 12)
                         .focused($editingDuration)
                         .onSubmit { editingDuration = false }
                     Text("sec").foregroundStyle(.ink.opacity(0.76))
                     if editingDuration {
-                        Button("Done", action: withHaptic { editingDuration = false })
-                            .font(.headline).foregroundStyle(.seaGreen)
-                            .frame(minHeight: 44)
+                        Button(action: withHaptic { editingDuration = false }) {
+                            Text("Done").font(.title3.bold()).foregroundStyle(.seaGreen)
+                                .frame(minHeight: 52).contentShape(.rect)
+                        }
                     }
                 }
                 .padding(.horizontal, 12).padding(.vertical, 6).surface()
                 if session.enteredDuration == nil {
                     Text(Scorebook.InvalidInput.invalidDuration.localizedDescription)
-                        .font(.footnote).foregroundStyle(.urgent)
+                        .font(.body).foregroundStyle(.urgent)
                 }
-                if !tabletop { StartGameControls(session: session) }
+                if !tabletop { StartGameControls(session: session, tabletop: false) }
             }
             .padding(tabletop ? 0 : 20)
             .frame(maxWidth: 580)
@@ -221,15 +223,18 @@ struct Setup: View {
 
 struct StartGameControls: View {
     let session: Session
+    let tabletop: Bool
 
     var body: some View {
         VStack(spacing: 16) {
             if session.book.activeID != nil {
                 Text("Starting a new game finishes your current game.")
-                    .font(.footnote).foregroundStyle(.ink.opacity(0.76))
+                    .font(tabletop ? .title3 : .body).foregroundStyle(.ink.opacity(0.76))
+                    .multilineTextAlignment(.center)
             }
             Button("Start Game", systemImage: "play.fill", action: withHaptic(session.start))
-                .buttonStyle(ActionStyle(colors: .primary))
+                .buttonStyle(ActionStyle(colors: .primary, height: tabletop ? 120 : 72,
+                                         font: tabletop ? .largeTitle.bold() : .title2.bold()))
                 .disabled(session.enteredDuration == nil || session.names.values.contains {
                     $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 })

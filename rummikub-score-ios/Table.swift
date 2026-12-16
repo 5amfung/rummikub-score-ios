@@ -50,9 +50,8 @@ struct Table: View {
             panel(game: game)
         } else if session.screen == .setup {
             if tabletop {
-                StartGameControls(session: session)
+                StartGameControls(session: session, tabletop: true)
                     .padding(20)
-                    .frame(maxWidth: 580)
             } else {
                 Setup(session: session, tabletop: false)
             }
@@ -97,11 +96,17 @@ private struct Play: View {
                 HStack {
                     BackButton(title: "Games", back: session.history)
                     Spacer()
-                    Text("Round \(game.rounds.count + 1)").font(.headline)
+                    Text("Round \(game.rounds.count + 1)")
+                        .font(tabletop ? .title.bold() : .title3.bold())
+                        .lineLimit(1).minimumScaleFactor(0.75)
                     Spacer()
-                    Button("End Game", action: withHaptic { session.setActive(false) })
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.urgent).frame(minHeight: 44)
+                    Button(action: withHaptic { session.setActive(false) }) {
+                        Text("End Game")
+                            .font(tabletop ? .title2.bold() : .title3.bold())
+                            .lineLimit(1).minimumScaleFactor(0.75)
+                            .foregroundStyle(.urgent)
+                            .frame(minHeight: 52).contentShape(.rect)
+                    }
                 }
                 if tabletop {
                     TabletopTimer(session: session)
@@ -109,12 +114,12 @@ private struct Play: View {
                     Scoreboard(game: game, clock: session.clock)
                     TimerControls(session: session, compact: compact)
                 }
-                let actionHeight: CGFloat = compact ? 46 : 56
                 HStack(spacing: 10) {
                     Button("End Round", systemImage: "checkmark.circle", action: withHaptic { session.scoreRound() })
                     Button("Round History", systemImage: "list.number", action: withHaptic(session.showRounds))
                 }
-                .buttonStyle(ActionStyle(height: actionHeight))
+                .buttonStyle(ActionStyle(height: tabletop ? 76 : (compact ? 48 : 68),
+                                         font: tabletop ? .title.bold() : .title3.bold()))
             }
             .padding(.vertical, compact ? 4 : 12)
             .padding(.horizontal, 18)
@@ -153,10 +158,10 @@ private struct PlayerTotals: View {
                 VStack(alignment: .leading, spacing: tight ? 0 : 6) {
                     HStack(spacing: 6) {
                         Circle().frame(width: 8, height: 8)
-                        Text(names[seat]).font(.headline)
+                        Text(names[seat]).font(tight ? .headline : .title2.bold())
                     }
                     Text(totals[seat].signedPoints)
-                        .font(.system(size: tight ? 31 : 42, weight: .bold, design: .rounded))
+                        .font(.system(size: tight ? 31 : 46, weight: .bold, design: .rounded))
                         .monospacedDigit()
                 }
                 .lineLimit(1).minimumScaleFactor(0.55)
@@ -187,7 +192,7 @@ private struct Countdown: View {
             let compact = geometry.size.height < 146
             VStack(spacing: compact ? 0 : 8) {
                 if !compact {
-                    Text(clock.status.uppercased()).font(.subheadline.bold()).tracking(3)
+                    Text(clock.status.uppercased()).font(.title3.bold()).tracking(3)
                         .foregroundStyle(color)
                         .accessibilityHidden(true)
                 }
@@ -249,8 +254,8 @@ private struct TimerControls: View {
 
     var body: some View {
         let clock = session.clock
-        let height: CGFloat = compact ? 46 : 96
-        let font: Font = compact ? .headline : .title2.bold()
+        let height: CGFloat = compact ? 56 : 108
+        let font: Font = compact ? .title2.bold() : .title.bold()
         HStack(spacing: 10) {
             Button(clock.action, systemImage: clock.running ? "pause.fill" : "play.fill",
                    action: withHaptic { session.clock.toggle() })
