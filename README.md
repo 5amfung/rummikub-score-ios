@@ -6,11 +6,11 @@ On iPhone Duo, open the inner screen in portrait with the fold running across th
 
 ## Run locally
 
-Open `rummikub-score-ios.xcodeproj` in Xcode 27.3 and run the `rummikub-score-ios` scheme on an iPhone simulator. The app has no package dependencies. The Swift package runs the model tests on macOS.
+Open `Tile Score.xcodeproj` in Xcode 27.3. Run the `Tile Score` scheme on an iPhone simulator. The app has no package dependencies. The Swift package runs the model tests on macOS.
 
 ```sh
 swift test
-xcodebuild -scheme rummikub-score-ios -destination 'generic/platform=iOS Simulator' build
+xcodebuild -scheme 'Tile Score' -destination 'generic/platform=iOS Simulator' build
 ```
 
 ## Play a game

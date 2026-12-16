@@ -11,20 +11,20 @@
     ],
   },
   "files": [
-    { "kind": "folder", "path": "rummikub-score-ios", "target-membership": [ "rummikub-score-ios" ] },
+    { "kind": "folder", "path": "rummikub-score-ios", "target-membership": [ "Tile Score" ] },
     {
       "kind": "group",
       "name": "Products",
       "children": [
-        { "path": "<PRODUCTS>/rummikub-score-ios.app", "id": "000000000000000000000120", "type": "wrapper.application", "index": false },
+        { "path": "<PRODUCTS>/Tile Score.app", "id": "000000000000000000000120", "type": "wrapper.application", "index": false },
       ],
     },
   ],
   "targets": [
     {
-      "name": "rummikub-score-ios",
+      "name": "Tile Score",
       "id": "000000000000000100000000",
-      "product": "Products/rummikub-score-ios.app",
+      "product": "Products/Tile Score.app",
       "product-type": "application",
       "build-phases": [
         "compile-sources",
