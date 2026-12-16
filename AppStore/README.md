@@ -11,6 +11,10 @@ Upload each folder's numbered PNGs in order. The [screenshot specifications](htt
 | [iPhone](en-US/iPhone/) | iPhone with Dynamic Island, large display | Five 1320 × 2868 PNGs |
 | [iPhone Duo](en-US/iPhone-Duo/) | iPhone Duo, inner display | Five 2007 × 2853 PNGs |
 | [App preview](en-US/preview.mp4) | iPhone portrait | 886 × 1920, H.264, 30 fps, stereo AAC |
+| [Product page header](en-US/header.png) | Header | 3840 × 1646 PNG |
+| [Search results](en-US/search-results.png) | Search Results | 3840 × 2560 PNG |
+
+In App Store Connect, open **Header and Search Results** under **Product Page Information**. Upload each PNG to its [matching slot](https://developer.apple.com/help/app-store-connect/manage-app-information/manage-your-app-store-assets/). Preview both placements in portrait and landscape to check the [art safe areas](https://developer.apple.com/help/app-store-connect/reference/app-information/creative-assets-specifications/).
 
 Set the [preview](https://developer.apple.com/help/app-store-connect/reference/app-information/app-preview-specifications/) poster frame to **2 seconds** for the live scoreboard. The video uses an iPhone screen recording with captions and original music. The [icon](https://developer.apple.com/help/app-store-connect/manage-app-information/add-an-app-icon/) ships in the Xcode build. The archive includes the original 1024 × 1024 PNG for reference.
 
@@ -24,7 +28,7 @@ Set the [preview](https://developer.apple.com/help/app-store-connect/reference/a
 
 ## Rebuild in the repository
 
-Run these commands from the repository root on macOS with Xcode, Python 3, and FFmpeg with libx264. The first command renders the screenshots and preview. The second verifies them and writes an upload archive to the path you choose.
+Run these commands from the repository root on macOS with Xcode, Python 3, and FFmpeg with libx264. The first command renders the screenshots, header, search results image, and preview. The second verifies them and writes an upload archive to the path you choose.
 
 ```sh
 bash AppStore/preview.sh

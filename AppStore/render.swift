@@ -11,6 +11,7 @@ let pages: [(screen: String, first: String, second: String, top: Int, bottom: In
 ]
 let cream = 0xFFF7E7
 let ink = 0x122F40
+let tileColors = [0xEF5036, 0x0D84C9, 0xF49706]
 let icon = NSImage(contentsOfFile: "../rummikub-score-ios/Assets.xcassets/AppIcon.appiconset/TileScore.png")!
 
 func color(_ value: Int, _ alpha: CGFloat = 1) -> NSColor {
@@ -47,7 +48,7 @@ func rounded(_ rect: CGRect, _ radius: CGFloat) -> NSBezierPath {
     NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius)
 }
 
-func tile(_ number: Int, x: CGFloat, y: CGFloat, angle: CGFloat, size: CGFloat) {
+func tile(_ number: Int, x: CGFloat, y: CGFloat, angle: CGFloat, size: CGFloat, paint: Int? = nil) {
     NSGraphicsContext.saveGraphicsState()
     let transform = NSAffineTransform()
     transform.translateX(by: x, yBy: y)
@@ -58,16 +59,138 @@ func tile(_ number: Int, x: CGFloat, y: CGFloat, angle: CGFloat, size: CGFloat) 
     let shadow = NSShadow()
     shadow.shadowOffset = CGSize(width: 4, height: -12)
     shadow.shadowColor = color(0x052229, 0.24)
-    shadow.shadowBlurRadius = 18
+    shadow.shadowBlurRadius = max(18, size / 10)
     shadow.set()
     color(0xCABD99).setFill()
     rounded(face.offsetBy(dx: 0, dy: -10), 26).fill()
     NSShadow().set()
     NSGradient(starting: .white, ending: color(0xFFF0CA))!.draw(in: rounded(face, 26), angle: -90)
-    center(label(String(number), number > 9 ? 104 : 126, [0xEF5036, 0x0D84C9, 0xF49706][number % 3]), 0, 28)
+    let numeral = paint ?? tileColors[number % 3]
+    center(label(String(number), number > 9 ? 104 : 126, numeral), 0, 28)
     color(0xE4D7B6).setFill()
     NSBezierPath(ovalIn: CGRect(x: -19, y: -84, width: 38, height: 38)).fill()
     NSGraphicsContext.restoreGraphicsState()
+}
+
+let play = pages[0]
+
+func creativeBackground(_ rect: CGRect) {
+    NSGradient(starting: color(play.top), ending: color(play.bottom))!.draw(in: rect, angle: -90)
+    NSGradient(colors: [color(0x19B69D, 0.65), color(0x17A89D, 0.19), color(0x001E2C, 0.44)])!
+        .draw(in: rect, relativeCenterPosition: CGPoint(x: 0, y: 0.14))
+    color(cream, 0.12).setStroke()
+    for radius in stride(from: CGFloat(1810), through: 2020, by: 105) {
+        let arc = NSBezierPath(ovalIn: CGRect(x: rect.midX - radius, y: rect.height * 0.73 - 1630 - radius,
+                                             width: radius * 2, height: radius * 2))
+        arc.lineWidth = 7
+        arc.stroke()
+    }
+}
+
+func sparkle(_ x: CGFloat, _ y: CGFloat, _ radius: CGFloat, _ paint: Int) {
+    let star = NSBezierPath()
+    let center = CGPoint(x: x, y: y)
+    star.move(to: CGPoint(x: x, y: y + radius))
+    for tip in [CGPoint(x: x + radius * 0.82, y: y), CGPoint(x: x, y: y - radius),
+                CGPoint(x: x - radius * 0.82, y: y), CGPoint(x: x, y: y + radius)] {
+        star.curve(to: tip, controlPoint1: center, controlPoint2: center)
+    }
+    color(paint).setFill()
+    star.fill()
+}
+
+func stopwatch(x: CGFloat, y: CGFloat) {
+    NSGraphicsContext.saveGraphicsState()
+    let context = NSGraphicsContext.current!.cgContext
+    context.translateBy(x: x, y: y)
+    context.scaleBy(x: 0.96, y: 0.96)
+    context.rotate(by: -.pi / 18)
+    func disc(_ radius: CGFloat) -> NSBezierPath {
+        NSBezierPath(ovalIn: CGRect(x: -radius, y: -radius, width: radius * 2, height: radius * 2))
+    }
+    let gold = NSGradient(colors: [color(0xF2930A), color(0xFFCE42), color(0xFFF1A4)])!
+    for angle in [CGFloat(0), -.pi / 4] {
+        context.saveGState()
+        context.rotate(by: angle)
+        if angle != 0 { context.scaleBy(x: 0.68, y: 0.91) }
+        color(0xC87513).setFill()
+        rounded(CGRect(x: -37, y: 244, width: 74, height: 80), 12).fill()
+        let cap = CGRect(x: -76, y: 299, width: 152, height: 55)
+        rounded(cap.offsetBy(dx: 0, dy: -11), 16).fill()
+        gold.draw(in: rounded(cap, 16), angle: 90)
+        context.restoreGState()
+    }
+    context.saveGState()
+    context.translateBy(x: 0, y: -18)
+    context.setShadow(offset: CGSize(width: 0, height: -20), blur: 32, color: color(0x001E27, 0.46).cgColor)
+    color(0xBC650A).setFill()
+    disc(270).fill()
+    context.restoreGState()
+    gold.draw(in: disc(270), angle: 72)
+    NSGradient(starting: color(0xC06B13), ending: color(0xFFE887))!.draw(in: disc(231), angle: -90)
+    NSGradient(starting: .white, ending: color(0xFFF0CA))!.draw(in: disc(220), angle: -90)
+    let sector = NSBezierPath()
+    sector.move(to: .zero)
+    sector.appendArc(withCenter: .zero, radius: 217, startAngle: 90, endAngle: 40, clockwise: true)
+    color(0xFFCF4C, 0.48).setFill()
+    sector.fill()
+    color(ink).setFill()
+    for index in 0..<60 {
+        let major = index.isMultiple(of: 5)
+        let tick = major ? CGRect(x: -10, y: 157, width: 20, height: 44)
+                         : CGRect(x: -3, y: 186, width: 6, height: 14)
+        rounded(tick, tick.width / 2).fill()
+        context.rotate(by: .pi / 30)
+    }
+    context.rotate(by: -50 * .pi / 180)
+    color(tileColors[0]).setFill()
+    rounded(CGRect(x: -15, y: -57, width: 30, height: 233), 15).fill()
+    color(ink).setFill()
+    disc(36).fill()
+    color(play.accent).setFill()
+    disc(14).fill()
+    NSGraphicsContext.restoreGraphicsState()
+}
+
+try render("en-US/header.png", 3840, 1646) { rect in
+    creativeBackground(rect)
+    sparkle(946, 1034, 86, play.accent)
+    sparkle(1056, 1117, 38, cream)
+    sparkle(2080, 1197, 54, cream)
+    sparkle(2840, 627, 78, play.accent)
+    sparkle(2944, 724, 38, cream)
+    tile(1, x: 1340, y: 804, angle: 17, size: 340, paint: tileColors[0])
+    tile(2, x: 1614, y: 880, angle: 0, size: 340, paint: tileColors[1])
+    tile(3, x: 1905, y: 804, angle: -17, size: 340, paint: tileColors[2])
+    stopwatch(x: 2435, y: 790)
+}
+
+try render("en-US/search-results.png", 3840, 2560) { rect in
+    creativeBackground(rect)
+    tile(7, x: 992, y: 1288, angle: 21, size: 299)
+    tile(8, x: 2855, y: 1052, angle: -17, size: 351)
+    tile(9, x: 844, y: 540, angle: -15, size: 247)
+    sparkle(626, 849, 54, play.accent)
+    sparkle(2780, 1488, 69, cream)
+    sparkle(2895, 1447, 35, play.accent)
+    let first = label(play.first, 165, cream)
+    let second = label(play.second, 165, play.accent)
+    center(first, rect.midX - second.size().width / 2 - 24, 1693)
+    center(second, rect.midX + first.size().width / 2 + 24, 1693)
+
+    let capture = NSImage(contentsOfFile: "source/iPhone-Duo/play.png")!
+    let scores = CGRect(x: 0, y: capture.size.height - 1401, width: capture.size.width, height: 1191)
+    let panel = CGRect(x: rect.midX - 645, y: 810, width: 1290, height: 1290 * scores.height / scores.width)
+    let shadow = NSShadow()
+    shadow.shadowOffset = CGSize(width: 0, height: -22)
+    shadow.shadowBlurRadius = 42
+    shadow.shadowColor = color(0x04252E, 0.4)
+    shadow.set()
+    color(0xCABD99).setFill()
+    rounded(panel.offsetBy(dx: 0, dy: -18), 85).fill()
+    NSShadow().set()
+    rounded(panel, 85).addClip()
+    capture.draw(in: panel, from: scores, operation: .copy, fraction: 1)
 }
 
 let projection = CIContext()
