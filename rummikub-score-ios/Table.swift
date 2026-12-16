@@ -78,11 +78,20 @@ struct Table: View {
 }
 
 private struct Play: View {
+    @Environment(TurnSounds.self) private var audio
     let session: Session
     let game: Game
     let tabletop: Bool
 
     var body: some View {
+        let toggle = withHaptic {
+            audio.send(.tap)
+            session.clock.toggle()
+        }
+        let reset = withHaptic {
+            audio.send(.tap)
+            session.clock.reset()
+        }
         GeometryReader { geometry in
             let compact = geometry.size.height < 470
             VStack(spacing: compact ? 6 : 14) {
@@ -102,10 +111,10 @@ private struct Play: View {
                     }
                 }
                 if tabletop {
-                    TabletopTimer(session: session)
+                    TabletopTimer(clock: session.clock, toggle: toggle, reset: reset)
                 } else {
                     Scoreboard(game: game, clock: session.clock)
-                    TimerControls(session: session, compact: compact)
+                    TimerControls(clock: session.clock, compact: compact, toggle: toggle, reset: reset)
                 }
                 HStack(spacing: 10) {
                     Button("End Round", systemImage: "checkmark.circle", action: withHaptic { session.scoreRound() })
@@ -119,6 +128,7 @@ private struct Play: View {
             .frame(maxWidth: tabletop ? .infinity : 820)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .onAppear { audio.send(.prepareTap) }
     }
 }
 
@@ -205,26 +215,24 @@ private struct Countdown: View {
 }
 
 private struct TabletopTimer: View {
-    let session: Session
+    let clock: TurnClock
+    let toggle: () -> Void
+    let reset: () -> Void
 
     var body: some View {
         GeometryReader { geometry in
             let size = min(geometry.size.height * 0.21, geometry.size.width * 0.065)
-            let clock = session.clock
             HStack(spacing: 14) {
-                button(clock.action, icon: clock.running ? "pause.fill" : "play.fill", size: size, colors: .primary) {
-                    session.clock.toggle()
-                }
-                button("Reset", icon: "arrow.counterclockwise", size: size, colors: .reset) {
-                    session.clock.reset()
-                }
+                button(clock.action, icon: clock.running ? "pause.fill" : "play.fill", size: size,
+                       colors: .primary, action: toggle)
+                button("Reset", icon: "arrow.counterclockwise", size: size, colors: .reset, action: reset)
             }
         }
     }
 
     private func button(_ title: String, icon: String, size: CGFloat, colors: TileColors,
                         action: @escaping () -> Void) -> some View {
-        Button(action: withHaptic(action)) {
+        Button(action: action) {
             VStack(spacing: size * 0.3) {
                 Image(systemName: icon)
                     .font(.system(size: size * 2, weight: .bold))
@@ -242,18 +250,18 @@ private struct TabletopTimer: View {
 }
 
 private struct TimerControls: View {
-    let session: Session
+    let clock: TurnClock
     let compact: Bool
+    let toggle: () -> Void
+    let reset: () -> Void
 
     var body: some View {
-        let clock = session.clock
         let height: CGFloat = compact ? 56 : 108
         let font: Font = compact ? .title2.bold() : .title.bold()
         HStack(spacing: 10) {
-            Button(clock.action, systemImage: clock.running ? "pause.fill" : "play.fill",
-                   action: withHaptic { session.clock.toggle() })
-            .buttonStyle(ActionStyle(colors: .primary, height: height, font: font))
-            Button("Reset", systemImage: "arrow.counterclockwise", action: withHaptic { session.clock.reset() })
+            Button(clock.action, systemImage: clock.running ? "pause.fill" : "play.fill", action: toggle)
+                .buttonStyle(ActionStyle(colors: .primary, height: height, font: font))
+            Button("Reset", systemImage: "arrow.counterclockwise", action: reset)
                 .buttonStyle(ActionStyle(colors: .reset, height: height, font: font))
         }
     }

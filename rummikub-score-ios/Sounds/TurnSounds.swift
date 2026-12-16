@@ -1,9 +1,11 @@
 import AVFoundation
+import Observation
 import OSLog
 
-final class TurnSounds {
+final class TurnSounds: Observable {
     enum Command: Sendable {
         case prepare, play(TurnClock.Cue), stop
+        case prepareTap, tap
     }
 
     private let commands: AsyncStream<Command>.Continuation
@@ -25,6 +27,7 @@ private actor SoundPlayer {
     private let log = Logger(subsystem: "TileScore", category: "TurnSounds")
     private var players: [TurnClock.Cue: AVAudioPlayer] = [:]
     private var current: AVAudioPlayer?
+    private var tapPlayer: AVAudioPlayer?
 
     func run(_ commands: AsyncStream<TurnSounds.Command>) async {
         for await command in commands {
@@ -34,15 +37,43 @@ private actor SoundPlayer {
                 prepare()
             case .play(let cue): play(cue)
             case .stop: stop()
+            case .prepareTap: prepareTap()
+            case .tap: playTap()
             }
         }
     }
 
+    private func activateSession() throws {
+        let session = AVAudioSession.sharedInstance()
+        try session.setCategory(.playback, options: .mixWithOthers)
+        try session.setActive(true)
+    }
+
+    private func prepareTap() {
+        do {
+            try activateSession()
+            if tapPlayer == nil, let url = Bundle.main.url(forResource: "TurnTap", withExtension: "wav") {
+                tapPlayer = try AVAudioPlayer(contentsOf: url)
+            }
+            tapPlayer?.prepareToPlay()
+        } catch {
+            log.error("Could not prepare TurnTap: \(error.localizedDescription)")
+        }
+    }
+
+    private func playTap() {
+        if tapPlayer == nil { prepareTap() }
+        tapPlayer?.currentTime = 0
+        guard tapPlayer?.play() == true else {
+            log.error("Could not play TurnTap")
+            return
+        }
+        log.info("Playing TurnTap")
+    }
+
     private func prepare() {
         do {
-            let session = AVAudioSession.sharedInstance()
-            try session.setCategory(.playback, options: .mixWithOthers)
-            try session.setActive(true)
+            try activateSession()
             for cue in TurnClock.Cue.allCases {
                 if players[cue] == nil, let url = Bundle.main.url(forResource: cue.rawValue, withExtension: "wav") {
                     players[cue] = try AVAudioPlayer(contentsOf: url)

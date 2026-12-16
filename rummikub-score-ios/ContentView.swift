@@ -15,6 +15,7 @@ struct ContentView: View {
             GameDisplay(pause: pause) { split in
                 if let session {
                     Table(session: session, split: split)
+                        .environment(audio)
                         .overlay(alignment: .top) {
                             if let error = session.error {
                                 Button(action: withHaptic { session.error = nil }) {
