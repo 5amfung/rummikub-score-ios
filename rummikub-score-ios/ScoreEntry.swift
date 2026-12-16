@@ -8,7 +8,6 @@ struct ScoreEntry: View {
     let cancel: () -> Void
     let save: () -> Void
 
-    private var pickingWinner: Bool { draft.winner == nil }
     private var cancelTitle: String { correcting ? "Cancel" : "Resume Round" }
     private var saveTitle: String { correcting ? "Save Changes" : "Save Round" }
 
@@ -22,53 +21,32 @@ struct ScoreEntry: View {
                         BackButton(title: cancelTitle, back: cancel)
                         Spacer()
                         Text("Round \(number)").font(.headline)
-                        if compact && !pickingWinner {
+                        if compact {
                             Spacer()
                             undoButtons
                             saveButton.frame(maxWidth: 180)
                         }
                     }
-                    if pickingWinner {
-                        Text("Who won?").font(.title.bold())
-                        players(compact: compact)
-                    } else {
-                        players(compact: compact)
-                        if !compact {
-                            HStack {
-                                VStack(alignment: .leading) {
-                                    Text("Penalty for \(names[draft.selected])").font(.subheadline)
-                                    Text(draft.scores[draft.selected].signedPoints)
-                                        .font(.title.bold().monospacedDigit())
-                                        .foregroundStyle(draft.selected.color)
-                                }
-                                Spacer()
-                                undoButtons
-                            }
+                    players(compact: compact)
+                    HStack {
+                        Text(names[draft.selected])
+                            .lineLimit(1)
+                        if draft.scores[draft.selected] != 0 {
+                            Text(draft.scores[draft.selected].signedPoints)
+                                .monospacedDigit()
                         }
-                        HStack {
-                            if compact {
-                                Text("Penalty for \(names[draft.selected])")
-                                    .font(.headline)
-                                    .foregroundStyle(draft.selected.color)
-                            }
-                            Text(draft.canUndo ? draft.selectedTiles.map(String.init).joined(separator: " + ") : "Tap tiles to add points")
-                                .font(.subheadline.monospacedDigit())
-                                .lineLimit(1).truncationMode(.head)
-                                .foregroundStyle(.ivory.opacity(0.8))
-                            Spacer(minLength: 0)
-                            if roomy {
-                                Text("Tap the crown to change the winner.")
-                                    .font(.footnote)
-                                    .foregroundStyle(.honey)
-                            }
-                        }
-                        keys(compact: compact, height: roomy ? 64 : compact ? 44 : 54)
-                        if !compact {
-                            Text("Tap the winner’s crown to change the winner.")
-                                .font(.footnote).foregroundStyle(.ivory.opacity(0.76))
-                            saveButton
+                        Spacer(minLength: 0)
+                        if compact {
+                            entryDetails
+                        } else {
+                            undoButtons
                         }
                     }
+                    .font(compact ? .headline : .title2.bold())
+                    .foregroundStyle(draft.selected.color)
+                    if !compact { entryDetails }
+                    keys(compact: compact, height: roomy ? 64 : compact ? 44 : 54)
+                    if !compact { saveButton }
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, compact ? 2 : 12)
@@ -77,6 +55,28 @@ struct ScoreEntry: View {
             }
             .scrollBounceBehavior(.basedOnSize)
         }
+    }
+
+    private var entryDetails: some View {
+        HStack {
+            if draft.canUndo {
+                Text(draft.selectedTiles.map(String.init).joined(separator: " + "))
+                    .font(.subheadline.monospacedDigit())
+                    .lineLimit(1).truncationMode(.head)
+                    .foregroundStyle(.ivory.opacity(0.8))
+            }
+            Spacer(minLength: 0)
+            if let winner = draft.winner {
+                Text("\(names[winner]) wins \(draft.scores[winner].signedPoints)")
+                    .lineLimit(1)
+            } else if draft.scores.values.allSatisfy({ $0 < 0 }) {
+                Text("Select the winner and tap Clear.")
+            } else {
+                Text("Enter penalties. Leave the winner blank.")
+            }
+        }
+        .font(.footnote)
+        .foregroundStyle(.honey)
     }
 
     private var saveButton: some View {
@@ -101,34 +101,27 @@ struct ScoreEntry: View {
         let scores = draft.scores
         return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: compact ? 4 : 2), spacing: 8) {
             ForEach(Seat.allCases, id: \.self) { seat in
-                let selected = !pickingWinner && draft.selected == seat
+                let selected = draft.selected == seat
                 let winner = draft.winner == seat
+                let score = scores[seat] == 0 ? "" : scores[seat].signedPoints
                 Button {
-                    if pickingWinner {
-                        draft.chooseWinner(seat)
-                    } else if winner {
-                        draft.reselectWinner()
-                    } else {
-                        draft.select(seat)
-                    }
+                    draft.selected = seat
                 } label: {
                     VStack(spacing: 2) {
                         HStack(spacing: 5) {
-                            if winner { Image(systemName: "crown.fill").foregroundStyle(.honey) }
+                            if winner { Image(systemName: "crown.fill").foregroundStyle(selected ? Color.ink : .honey) }
                             if selected { Image(systemName: "pencil") }
                             Text(names[seat]).font(.headline)
                         }
-                        if !pickingWinner {
-                            Text(scores[seat].signedPoints).font(.title3.bold().monospacedDigit())
-                        }
+                        Text(score).font(.title3.bold().monospacedDigit())
                     }
                     .lineLimit(1).minimumScaleFactor(0.65)
                     .frame(maxWidth: .infinity, minHeight: compact ? 50 : 68)
                     .foregroundStyle(selected ? Color.ink : seat.color)
                     .surface(selected ? seat.color : seat.color.opacity(0.12), radius: 14)
                 }
-                .accessibilityLabel(pickingWinner ? names[seat] : "\(names[seat]), \(winner ? "winner" : "penalty"), \(scores[seat].signedPoints)")
-                .accessibilityHint(winner && !pickingWinner ? "Change winner" : "")
+                .accessibilityLabel(names[seat])
+                .accessibilityValue(winner ? "Winner, \(score)" : score)
                 .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
@@ -139,16 +132,8 @@ struct ScoreEntry: View {
         return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: compact ? 8 : 4),
                          spacing: compact ? 7 : 10) {
             ForEach(values, id: \.self) { value in
-                Button { draft.add(value) } label: {
-                    VStack(spacing: 0) {
-                        Text(value > 13 ? "+\(value)" : String(value))
-                        if value == 30 {
-                            Text("JOKER").font(.system(size: 10, weight: .bold))
-                        }
-                    }
-                }
-                .buttonStyle(TileKeyStyle(shortcut: value > 13, height: height))
-                .accessibilityLabel(value == 30 ? "Add 30, joker" : "Add \(value)")
+                Button(String(value)) { draft.add(value) }
+                    .buttonStyle(TileKeyStyle(shortcut: value > 13, height: height))
             }
         }
         .sensoryFeedback(.selection, trigger: draft.scores[draft.selected])

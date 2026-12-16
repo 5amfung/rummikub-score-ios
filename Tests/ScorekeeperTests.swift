@@ -6,40 +6,62 @@ private let names = Four("Ana", "Bo", "Cy", "Dee")
 
 private func round(wonBy winner: Seat = .fourth, penalties: [Int] = [10, 20, 30]) throws -> Round {
     var draft = Draft()
-    draft.chooseWinner(winner)
     for (seat, value) in zip(Seat.allCases.filter { $0 != winner }, penalties) {
-        draft.select(seat)
+        draft.selected = seat
         draft.add(value)
     }
     return try #require(draft.round)
 }
 
-@Test func tileStacksAndWinner() throws {
+@Test func penaltiesCanBeEnteredInAnyOrder() {
     var draft = Draft()
-    draft.chooseWinner(.fourth)
-    draft.select(.first)
+    #expect(draft.selected == .first)
+    #expect(draft.round == nil)
+    #expect(draft.scores.values == [0, 0, 0, 0])
+    draft.selected = .third
     draft.add(1)
     draft.add(2)
-    #expect(draft.scores[.first] == -3)
-    draft.select(.second)
-    draft.add(100)
-    draft.add(100)
-    draft.backspace()
-    #expect(draft.scores.values == [-3, -100, 0, 103])
+    #expect(draft.scores.values == [0, 0, -3, 0])
     #expect(draft.round == nil)
-    draft.clear()
-    draft.add(8)
+    draft.selected = .first
+    draft.add(100)
     draft.add(100)
     draft.backspace()
-    draft.select(.third)
+    #expect(draft.scores.values == [-100, 0, -3, 0])
+    #expect(draft.round == nil)
+    draft.selected = .fourth
     draft.add(30)
-    #expect(draft.round?.scores.values == [-3, -8, -30, 41])
-    draft.chooseWinner(.third)
+    #expect(draft.winner == .second)
+    #expect(draft.round?.scores.values == [-100, 133, -3, -30])
+    draft.selected = .third
+    draft.backspace()
+    #expect(draft.scores.values == [-100, 131, -1, -30])
+    draft.backspace()
+    #expect(draft.scores.values == [-100, 0, 0, -30])
     #expect(draft.round == nil)
-    draft.select(.fourth)
+}
+
+@Test func enteringTheFourthPenaltyAndClearingAnotherChangesTheWinner() {
+    var draft = Draft()
+    draft.add(10)
+    draft.selected = .second
     draft.add(20)
-    #expect(draft.round?.scores.values == [-3, -8, 31, -20])
-    #expect(try round().scores.values == [-10, -20, -30, 60])
+    draft.selected = .third
+    draft.add(30)
+    draft.selected = .fourth
+    #expect(draft.scores[.fourth] == 60)
+    #expect(!draft.canUndo)
+    draft.add(8)
+    #expect(draft.winner == nil)
+    #expect(draft.round == nil)
+    #expect(draft.scores.values == [-10, -20, -30, -8])
+    draft.backspace()
+    #expect(draft.round?.scores.values == [-10, -20, -30, 60])
+    draft.add(13)
+    draft.selected = .second
+    draft.clear()
+    #expect(draft.winner == .second)
+    #expect(draft.round?.scores.values == [-10, 53, -30, -13])
 }
 
 private func withStore(_ verify: (Scorebook, URL) throws -> Void) throws {
@@ -49,13 +71,43 @@ private func withStore(_ verify: (Scorebook, URL) throws -> Void) throws {
     try verify(Scorebook(file: url), url)
 }
 
+@Test func correctWinnerInSavedArchive() throws {
+    try withStore { _, file in
+        let archive = """
+        {"games":[{"id":"23438125-37C7-43A0-85B4-715534CA8505","created":0,
+        "names":{"first":"Ana","second":"Bo","third":"Cy","fourth":"Dee"},
+        "rounds":[{"winner":0,"penalties":{"first":0,"second":20,"third":30,"fourth":10}}]}],"seconds":60}
+        """
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try archive.write(to: file, atomically: true, encoding: .utf8)
+        let session = Session(book: try Scorebook(file: file))
+        let game = try #require(session.book.games.first)
+        session.open(game)
+        session.showRounds()
+        session.edit(0, round: try #require(game.rounds.first))
+        #expect(session.draft.scores.values == [60, -20, -30, -10])
+        session.draft.selected = .first
+        session.draft.add(9)
+        session.saveEntry()
+        #expect(session.screen == .correct(index: 0))
+        #expect(session.draft.scores.values == [-9, -20, -30, -10])
+        #expect(try Scorebook(file: file).games[0].totals.values == [60, -20, -30, -10])
+        session.draft.selected = .third
+        session.draft.backspace()
+        session.saveEntry()
+        let saved = try Scorebook(file: file).games[0]
+        #expect(saved.rounds.count == 1)
+        #expect(saved.rounds[0].winner == .third)
+        #expect(saved.totals.values == [-9, -20, 39, -10])
+    }
+}
+
 @Test func resumeAndCorrectBeyondTwentyRounds() throws {
     try withStore { book, file in
         try book.start(names)
         let first = try #require(book.activeID)
         for _ in 1...20 { try book.save(round(), game: first) }
         var correction = Draft(editing: book.games[0].rounds[1])
-        correction.select(.first)
         correction.clear()
         correction.add(100)
         try book.save(#require(correction.round), game: first, replacing: 1)
@@ -132,7 +184,7 @@ private func withStore(_ verify: (Scorebook, URL) throws -> Void) throws {
         let start = ContinuousClock.now
         session.clock.toggle(at: start)
         session.scoreRound(at: start + .seconds(21))
-        session.draft.chooseWinner(.first)
+        #expect(session.draft.selected == .first)
         session.draft.add(13)
         session.clock.reset()
         session.cancelEntry()
@@ -155,7 +207,6 @@ private func withStore(_ verify: (Scorebook, URL) throws -> Void) throws {
         #expect(session.screen == .standings)
         session.showRounds()
         session.edit(0, round: try #require(session.game?.rounds.first))
-        session.draft.select(.first)
         session.draft.add(100)
         session.saveEntry()
         #expect(session.screen == .rounds)
@@ -219,7 +270,7 @@ private func withStore(_ verify: (Scorebook, URL) throws -> Void) throws {
         session.open(book.games[0])
         session.showRounds()
         session.edit(0, round: original)
-        session.draft.select(.second)
+        session.draft.selected = .second
         session.draft.add(13)
         let start = ContinuousClock.now
         session.clock.toggle(at: start)

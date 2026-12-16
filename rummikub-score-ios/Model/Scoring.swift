@@ -53,48 +53,37 @@ struct Round: Codable {
 }
 
 struct Draft {
-    private(set) var winner: Seat?
-    private(set) var selected: Seat = .first
+    var selected: Seat = .first
     private var taps = Four { _ in [Int]() }
 
     init(editing round: Round? = nil) {
         if let round {
-            chooseWinner(round.winner)
-            for seat in Seat.allCases where seat != winner {
-                taps[seat] = [round.penalties[seat]]
-            }
+            taps = Four { $0 == round.winner ? [] : [round.penalties[$0]] }
         }
     }
 
-    mutating func chooseWinner(_ seat: Seat) {
-        winner = seat
-        selected = Seat.allCases.first { $0 != seat && taps[$0].isEmpty } ?? (seat == .first ? .second : .first)
+    mutating func add(_ value: Int) {
+        guard value > 0 else { return }
+        taps[selected].append(value)
     }
 
-    mutating func reselectWinner() { winner = nil }
-
-    mutating func select(_ seat: Seat) {
-        if seat != winner { selected = seat }
-    }
-
-    mutating func add(_ value: Int) { taps[selected].append(value) }
     mutating func backspace() { _ = taps[selected].popLast() }
     mutating func clear() { taps[selected].removeAll() }
     var selectedTiles: [Int] { taps[selected] }
     var canUndo: Bool { !taps[selected].isEmpty }
 
-    private var penalties: Four<Int> {
-        Four { $0 == winner ? 0 : taps[$0].reduce(0, +) }
+    var winner: Seat? {
+        let empty = Seat.allCases.filter { taps[$0].isEmpty }
+        return empty.count == 1 ? empty.first : nil
     }
 
     var scores: Four<Int> {
-        guard let winner else { return Four { _ in 0 } }
-        return Round(winner: winner, penalties: penalties).scores
+        round?.scores ?? Four { -taps[$0].reduce(0, +) }
     }
 
     var round: Round? {
-        guard let winner, penalties.values.filter({ $0 > 0 }).count == 3 else { return nil }
-        return Round(winner: winner, penalties: penalties)
+        guard let winner else { return nil }
+        return Round(winner: winner, penalties: Four { taps[$0].reduce(0, +) })
     }
 }
 
