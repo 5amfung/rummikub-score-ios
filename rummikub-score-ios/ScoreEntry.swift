@@ -25,7 +25,7 @@ struct ScoreEntry: View {
                         if compact && !pickingWinner {
                             Spacer()
                             undoButtons
-                            saveButton.frame(width: 148)
+                            saveButton.frame(maxWidth: 180)
                         }
                     }
                     if pickingWinner {
@@ -45,18 +45,21 @@ struct ScoreEntry: View {
                                 undoButtons
                             }
                         }
-                        if roomy || !compact {
-                            HStack {
-                                if roomy {
-                                    Text("Penalty for \(names[draft.selected])")
-                                        .font(.headline)
-                                        .foregroundStyle(draft.selected.color)
-                                }
-                                Text(draft.canUndo ? draft.selectedTiles.map(String.init).joined(separator: " + ") : "Tap tiles to add points")
-                                    .font(.subheadline.monospacedDigit())
-                                    .lineLimit(1).truncationMode(.head)
-                                    .foregroundStyle(.ivory.opacity(0.8))
-                                Spacer(minLength: 0)
+                        HStack {
+                            if compact {
+                                Text("Penalty for \(names[draft.selected])")
+                                    .font(.headline)
+                                    .foregroundStyle(draft.selected.color)
+                            }
+                            Text(draft.canUndo ? draft.selectedTiles.map(String.init).joined(separator: " + ") : "Tap tiles to add points")
+                                .font(.subheadline.monospacedDigit())
+                                .lineLimit(1).truncationMode(.head)
+                                .foregroundStyle(.ivory.opacity(0.8))
+                            Spacer(minLength: 0)
+                            if roomy {
+                                Text("Tap the crown to change the winner.")
+                                    .font(.footnote)
+                                    .foregroundStyle(.honey)
                             }
                         }
                         keys(compact: compact, height: roomy ? 64 : compact ? 44 : 54)
@@ -214,6 +217,9 @@ struct RoundHistory: View {
                                 }
                                 .padding(14).surface()
                             }
+                            .accessibilityLabel("Round \(index + 1), won by \(game.names[round.winner])")
+                            .accessibilityValue(Seat.allCases.map { "\(game.names[$0]) \(scores[$0].signedPoints)" }.joined(separator: ", "))
+                            .accessibilityHint("Edit this round")
                         }
                     }
                 }

@@ -21,3 +21,5 @@ xcodebuild -scheme rummikub-score-ios -destination 'generic/platform=iOS Simulat
 6. End Game shows the standings. Players with the same positive score share a medal. Continue Game keeps the existing rounds and makes that game active again.
 
 The app saves games, rounds and turn length in a local file in Application Support. Only saved rounds count. A failed write leaves the draft open. Switching away from the app or leaving tabletop mode pauses a running timer. Relaunching starts at Game History.
+
+If the app finds damaged history, try opening it again. To keep a backup and start with an empty history, choose Back Up and Start Fresh and confirm. The original file stays in Application Support under a unique name beginning with `games-backup-`. This option only appears for a file the app can read but cannot decode or validate.

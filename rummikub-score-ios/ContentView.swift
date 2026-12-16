@@ -5,12 +5,15 @@ struct ContentView: View {
     @State private var session: Session?
     @State private var loadError: String?
     @State private var audio = TurnSounds()
+    @State private var canRecover = false
+    @State private var confirmingRecovery = false
+    private let file = URL.applicationSupportDirectory.appending(path: "games.json")
 
     var body: some View {
         ZStack {
             Felt()
-            if let session {
-                GameDisplay(pause: pause) { tabletop in
+            GameDisplay(pause: pause) { tabletop in
+                if let session {
                     Table(session: session, tabletop: tabletop)
                         .overlay(alignment: .top) {
                             if let error = session.error {
@@ -21,14 +24,25 @@ struct ContentView: View {
                                 .padding()
                             }
                         }
-                }
-            } else if let loadError {
-                ContentUnavailableView {
-                    Label("Can’t open history", systemImage: "externaldrive.badge.exclamationmark")
-                } description: {
-                    Text(loadError)
-                } actions: {
-                    Button("Try Again", action: load)
+                } else if let loadError {
+                    ContentUnavailableView {
+                        Label("Can’t open history", systemImage: "externaldrive.badge.exclamationmark")
+                    } description: {
+                        Text(confirmingRecovery
+                             ? "The current file will be kept as a backup on this device. New history will start empty."
+                             : loadError)
+                    } actions: {
+                        if confirmingRecovery {
+                            Button("Cancel") { confirmingRecovery = false }
+                            Button("Keep Backup and Start Fresh", action: recover)
+                        } else {
+                            Button("Try Again", action: load)
+                            if canRecover {
+                                Button("Back Up and Start Fresh…") { confirmingRecovery = true }
+                            }
+                        }
+                    }
+                    .buttonStyle(.bordered)
                 }
             }
         }
@@ -42,31 +56,47 @@ struct ContentView: View {
         }
         .onChange(of: session?.clock.running, initial: true) { _, running in
             UIApplication.shared.isIdleTimerDisabled = running == true && phase == .active
-            if running == true { Task { await audio.prepare() } }
-            else if session?.clock.seconds != 0 { Task { await audio.stop() } }
+            if running == true {
+                audio.send(.prepare)
+            } else if let cue = session?.clock.cueAtPause, phase == .active {
+                audio.send(.play(cue))
+            } else if session?.clock.seconds != 0 {
+                audio.send(.stop)
+            }
         }
         .onDisappear(perform: pause)
         .task(id: session?.clock.nextTick) {
             guard let session, let next = session.clock.nextTick else { return }
             do { try await Task.sleep(until: next, clock: .continuous) }
             catch { return }
-            if let cue = session.clock.tick() { await audio.play(cue) }
+            if let cue = session.clock.tick() { audio.send(.play(cue)) }
         }
     }
 
     private func load() {
         guard session == nil else { return }
         do {
-            let book = try Scorebook(file: URL.applicationSupportDirectory.appending(path: "games.json"))
+            let book = try Scorebook(file: file)
             session = Session(book: book)
         } catch {
-            loadError = error.localizedDescription
+            canRecover = error is DecodingError || error is Scorebook.InvalidInput
+            loadError = canRecover ? "The saved game file is damaged." : error.localizedDescription
+        }
+    }
+
+    private func recover() {
+        confirmingRecovery = false
+        do {
+            _ = try Scorebook.backUpDamagedFile(file)
+            load()
+        } catch {
+            loadError = "Couldn’t preserve the original file. " + error.localizedDescription
         }
     }
 
     private func pause() {
         session?.clock.pause()
-        Task { await audio.stop() }
+        audio.send(.stop)
         UIApplication.shared.isIdleTimerDisabled = false
     }
 }

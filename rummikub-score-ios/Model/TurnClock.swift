@@ -10,6 +10,7 @@ struct TurnClock: Equatable {
     }
 
     private var phase = Phase.ready
+    private(set) var cueAtPause: Cue?
     let duration: Int
     private(set) var seconds: Int
 
@@ -46,6 +47,7 @@ struct TurnClock: Equatable {
     }
 
     mutating func toggle(at now: ContinuousClock.Instant = .now) {
+        cueAtPause = nil
         switch phase {
         case .ready, .expired:
             seconds = duration
@@ -59,7 +61,7 @@ struct TurnClock: Equatable {
 
     mutating func pause(at now: ContinuousClock.Instant = .now) {
         guard case .running(let deadline) = phase else { return }
-        _ = tick(at: now)
+        cueAtPause = tick(at: now)
         if seconds > 0 { phase = .paused(deadline - now) }
     }
 

@@ -41,10 +41,10 @@ struct ActionStyle: ButtonStyle {
         configuration.label
             .font(.headline)
             .lineLimit(1).minimumScaleFactor(0.7)
-            .foregroundStyle(primary ? Color.ink : Color.ivory)
+            .foregroundStyle(primary && enabled ? Color.ink : Color.ivory.opacity(enabled ? 1 : 0.66))
             .frame(maxWidth: .infinity, minHeight: height)
-            .background(primary ? Color.mintLeaf : Color.white.opacity(0.095), in: .rect(cornerRadius: 17))
-            .opacity(enabled ? configuration.isPressed ? 0.7 : 1 : 0.35)
+            .background(primary && enabled ? Color.mintLeaf : Color.white.opacity(0.095), in: .rect(cornerRadius: 17))
+            .opacity(configuration.isPressed ? 0.7 : 1)
             .scaleEffect(configuration.isPressed ? 0.975 : 1)
     }
 }

@@ -66,3 +66,30 @@ import Testing
     #expect(clock.tick(at: start + .seconds(40)) == .buzzer)
     #expect(clock.seconds == 0)
 }
+
+@Test func pauseAtAnUnprocessedThresholdRetainsTheCueOnce() {
+    let now = ContinuousClock.now
+    for (seconds, cue) in [(15, TurnClock.Cue.warning), (5, .beep), (0, .buzzer)] {
+        var clock = TurnClock(seconds: 30)
+        clock.toggle(at: now)
+        clock.pause(at: now + .seconds(30 - seconds))
+        #expect(clock.cueAtPause == cue)
+        #expect(clock.seconds == seconds)
+        clock.toggle(at: now + .seconds(40))
+        #expect(clock.cueAtPause == nil)
+        #expect(clock.tick(at: now + .seconds(40)) == nil)
+        clock.pause(at: now + .seconds(40))
+        #expect(clock.cueAtPause == nil)
+    }
+}
+
+@Test func largestWholeSecondDurationSchedulesTheNextSecond() {
+    let now = ContinuousClock.now
+    var clock = TurnClock(seconds: Int.max)
+    clock.toggle(at: now)
+    #expect(clock.nextTick == now + .seconds(1))
+    #expect(clock.tick(at: now + .seconds(1)) == nil)
+    #expect(clock.seconds == Int.max - 1)
+    clock.pause(at: now + .seconds(2))
+    #expect(clock.seconds == Int.max - 2)
+}

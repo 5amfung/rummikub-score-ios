@@ -27,7 +27,11 @@ struct Table: View {
             if session.active {
                 Scoreboard(game: game, clock: session.clock)
             } else {
-                Standings(game: game, compact: true)
+                ScrollView {
+                    Standings(game: game, compact: true)
+                }
+                .defaultScrollAnchor(.center, for: .alignment)
+                .scrollBounceBehavior(.basedOnSize)
             }
         } else if session.screen == .setup {
             Setup(session: session, tabletop: true)
@@ -195,11 +199,12 @@ private struct Countdown: View {
                 if !compact {
                     Text(clock.status.uppercased()).font(.subheadline.bold()).tracking(3)
                         .foregroundStyle(color)
+                        .accessibilityHidden(true)
                 }
                 Text(clock.seconds.time)
                     .font(.system(size: min(geometry.size.width * 0.48, geometry.size.height * (compact ? 0.72 : 0.66)),
                                   weight: .bold, design: .rounded))
-                    .monospacedDigit().lineLimit(1).minimumScaleFactor(0.25)
+                    .monospacedDigit().lineLimit(1).minimumScaleFactor(0.1)
                     .foregroundStyle(color)
                     .accessibilityLabel("\(clock.status), \(clock.seconds) seconds")
                 ProgressView(value: Double(clock.seconds), total: Double(clock.duration))
@@ -269,7 +274,7 @@ private struct DurationEditor: View {
                 }
                 Text("Enter at least 30 seconds. Saving resets this turn.")
                     .font(.subheadline).foregroundStyle(.ivory.opacity(0.76))
-                let seconds = Int(session.durationText) ?? 0
+                let seconds = session.enteredDuration ?? 0
                 Button("Save Duration") { session.configure(seconds: seconds) }
                     .buttonStyle(ActionStyle(primary: true))
                     .disabled(seconds < 30)
@@ -277,6 +282,7 @@ private struct DurationEditor: View {
             .padding(.horizontal, 20)
             .padding(.vertical, tabletop ? 6 : 20)
             .frame(maxWidth: 520)
+            .frame(maxWidth: .infinity)
         }
         .scrollDismissesKeyboard(.interactively)
     }

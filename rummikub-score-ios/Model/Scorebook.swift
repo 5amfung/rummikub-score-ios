@@ -2,7 +2,19 @@ import Foundation
 import Observation
 
 @Observable final class Scorebook {
-    enum InvalidInput: Error { case missingName, missingGame, invalidDuration, invalidRound, invalidArchive }
+    enum InvalidInput: LocalizedError {
+        case missingName, missingGame, invalidDuration, invalidRound, invalidArchive
+
+        var errorDescription: String? {
+            switch self {
+            case .missingName: "Each player needs a name."
+            case .missingGame: "This game is missing from history."
+            case .invalidDuration: "Enter a turn duration of at least 30 seconds."
+            case .invalidRound: "A round has missing or invalid scores."
+            case .invalidArchive: "The history contains duplicate games."
+            }
+        }
+    }
 
     private struct Archive: Codable {
         var games: [Game] = []
@@ -15,7 +27,7 @@ import Observation
             guard ids.count == games.count else { throw InvalidInput.invalidArchive }
             if let activeID, !ids.contains(activeID) { throw InvalidInput.missingGame }
             for game in games {
-                guard !game.names.values.contains("") else { throw InvalidInput.missingName }
+                guard !game.names.values.contains(where: { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) else { throw InvalidInput.missingName }
                 var awarded = 0
                 for round in game.rounds {
                     for seat in Seat.allCases {
@@ -44,6 +56,12 @@ import Observation
         } catch CocoaError.fileReadNoSuchFile {
             archive = Archive()
         }
+    }
+
+    static func backUpDamagedFile(_ file: URL) throws -> URL {
+        let backup = file.deletingLastPathComponent().appending(path: "games-backup-\(UUID()).json")
+        try FileManager.default.moveItem(at: file, to: backup)
+        return backup
     }
 
     func start(_ names: Four<String>) throws {

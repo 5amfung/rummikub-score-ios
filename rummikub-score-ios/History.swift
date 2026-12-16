@@ -140,6 +140,7 @@ struct Setup: View {
             }
             .padding(20)
             .frame(maxWidth: 580)
+            .frame(maxWidth: .infinity)
         }
         .scrollDismissesKeyboard(.interactively)
     }
@@ -180,6 +181,7 @@ struct Results: View {
                 }
             }
             .padding(20).frame(maxWidth: 580)
+            .frame(maxWidth: .infinity)
         }
     }
 }

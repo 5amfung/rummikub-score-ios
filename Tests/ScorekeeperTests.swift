@@ -235,3 +235,40 @@ private func withStore(_ verify: (Scorebook, URL) throws -> Void) throws {
         #expect(try Scorebook(file: file).games[0].totals.values == [-10, -33, -30, 73])
     }
 }
+
+@Test func recoveryPreservesEachDamagedFile() throws {
+    try withStore { book, file in
+        try book.start(names)
+        let original = try String(contentsOf: file, encoding: .utf8)
+        let damaged = original.replacingOccurrences(of: "Ana", with: "  ")
+        try damaged.write(to: file, atomically: true, encoding: .utf8)
+        #expect(throws: Scorebook.InvalidInput.missingName) { try Scorebook(file: file) }
+        let first = try Scorebook.backUpDamagedFile(file)
+        let fresh = try Scorebook(file: file)
+        #expect(fresh.games.isEmpty)
+        try fresh.start(names)
+        try Data("bad JSON".utf8).write(to: file)
+        let second = try Scorebook.backUpDamagedFile(file)
+        #expect(first != second)
+        #expect(try String(contentsOf: first, encoding: .utf8) == damaged)
+        #expect(try String(contentsOf: second, encoding: .utf8) == "bad JSON")
+    }
+}
+
+@Test func tabletopControlsContinueThroughReturnToPlay() throws {
+    try withStore { book, _ in
+        try book.start(names)
+        let session = Session(book: book)
+        session.open(book.games[0])
+        session.durationText = " 75\n"
+        session.configure(seconds: try #require(session.enteredDuration))
+        session.showRounds()
+        session.clock.toggle()
+        let tick = session.clock.nextTick
+        session.backToGame()
+        #expect(session.screen == .play)
+        #expect(session.clock.running)
+        #expect(session.clock.nextTick == tick)
+        #expect(session.clock.seconds == 75)
+    }
+}

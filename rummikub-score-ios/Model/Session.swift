@@ -64,6 +64,10 @@ import Observation
         screen = .duration
     }
 
+    var enteredDuration: Int? {
+        Int(durationText.trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+
     func configure(seconds: Int) {
         save {
             try book.configure(seconds: seconds)
@@ -78,7 +82,6 @@ import Observation
     }
 
     func backToGame() {
-        clock.pause()
         screen = active ? .play : .standings
     }
 
