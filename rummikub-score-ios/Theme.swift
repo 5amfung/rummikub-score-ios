@@ -85,28 +85,22 @@ struct SeatBadge: View {
 }
 
 struct TileFan: View {
-    @State private var leftOffset = CGFloat.random(in: -18...18)
-    @State private var rightOffset = CGFloat.random(in: -18...18)
-
     var body: some View {
-        LinearGradient(colors: [Color(rgb: 0x14685F), Color(rgb: 0x05191E)],
-                       startPoint: .top, endPoint: .bottom)
-            .frame(width: 360, height: 240)
-            .overlay {
-                Image(.historyIcon)
-                    .resizable()
-                    .scaledToFit()
-                    .mask { Rectangle().padding(.horizontal, 8).blur(radius: 4) }
-            }
+        Image(.historyIcon)
+            .resizable()
+            .frame(width: 256, height: 256)
             .mask {
                 ZStack {
-                    Ellipse().frame(width: 220, height: 156)
-                    Circle().frame(width: 132).offset(x: -65, y: leftOffset)
-                    Circle().frame(width: 124).offset(x: 67, y: rightOffset)
+                    ForEach(-1...1, id: \.self) { position in
+                        RoundedRectangle(cornerRadius: 12.5, style: .circular)
+                            .frame(width: 71.5, height: 120)
+                            .rotationEffect(.radians(Double(position) * 0.29))
+                            .offset(x: CGFloat(position) * 57.8, y: position == 0 ? -2.4 : 11.2)
+                    }
                 }
-                .blur(radius: 21)
             }
-            .frame(width: 300, height: 198)
+            .shadow(color: .tileEdge.opacity(0.22), radius: 6, y: 8)
+            .frame(height: 160)
             .accessibilityHidden(true)
     }
 }
