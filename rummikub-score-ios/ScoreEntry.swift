@@ -46,6 +46,7 @@ struct ScoreEntry: View {
                     if tabletop { feedback }
                     undoButtons
                 }
+                .padding(.top, tabletop ? 10 : 0)
                 keypad
                 if !tabletop { saveButton }
             }
