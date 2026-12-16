@@ -43,7 +43,7 @@ struct ScoreEntry: View {
                         }
                     }
                     .font(compact ? .headline : .title2.bold())
-                    .foregroundStyle(draft.selected.color)
+                    .foregroundStyle(draft.selected.colors.ink)
                     if !compact { entryDetails }
                     keys(compact: compact, height: roomy ? 64 : compact ? 44 : 54)
                     if !compact { saveButton }
@@ -63,7 +63,7 @@ struct ScoreEntry: View {
                 Text(draft.selectedTiles.map(String.init).joined(separator: " + "))
                     .font(.subheadline.monospacedDigit())
                     .lineLimit(1).truncationMode(.head)
-                    .foregroundStyle(.ivory.opacity(0.8))
+                    .foregroundStyle(.ink.opacity(0.8))
             }
             Spacer(minLength: 0)
             if let winner = draft.winner {
@@ -76,12 +76,12 @@ struct ScoreEntry: View {
             }
         }
         .font(.footnote)
-        .foregroundStyle(.honey)
+        .foregroundStyle(.warning)
     }
 
     private var saveButton: some View {
         Button(saveTitle, systemImage: "checkmark", action: save)
-            .buttonStyle(ActionStyle(primary: true, height: 48))
+            .buttonStyle(ActionStyle(colors: .primary, height: 48))
             .disabled(draft.round == nil)
     }
 
@@ -93,8 +93,8 @@ struct ScoreEntry: View {
                 .labelStyle(.iconOnly).font(.title3)
                 .frame(width: 48, height: 44).surface(radius: 12)
         }
+        .foregroundStyle(draft.canUndo ? Color.ink : TileColors.disabled.ink)
         .disabled(!draft.canUndo)
-        .opacity(draft.canUndo ? 1 : 0.45)
     }
 
     private func players(compact: Bool) -> some View {
@@ -109,7 +109,7 @@ struct ScoreEntry: View {
                 } label: {
                     VStack(spacing: 2) {
                         HStack(spacing: 5) {
-                            if winner { Image(systemName: "crown.fill").foregroundStyle(selected ? Color.ink : .honey) }
+                            if winner { Image(systemName: "crown.fill") }
                             if selected { Image(systemName: "pencil") }
                             Text(names[seat]).font(.headline)
                         }
@@ -117,8 +117,15 @@ struct ScoreEntry: View {
                     }
                     .lineLimit(1).minimumScaleFactor(0.65)
                     .frame(maxWidth: .infinity, minHeight: compact ? 50 : 68)
-                    .foregroundStyle(selected ? Color.ink : seat.color)
-                    .surface(selected ? seat.color : seat.color.opacity(0.12), radius: 14)
+                    .foregroundStyle(seat.colors.ink)
+                    .surface(selected ? seat.colors.fill : seat.colors.fill.mix(with: .white, by: 0.65), radius: 14)
+                    .overlay {
+                        if selected {
+                            RoundedRectangle(cornerRadius: 14)
+                                .strokeBorder(seat.colors.ink, lineWidth: 3)
+                                .allowsHitTesting(false)
+                        }
+                    }
                 }
                 .accessibilityLabel(names[seat])
                 .accessibilityValue(winner ? "Winner, \(score)" : score)
@@ -153,8 +160,8 @@ private struct TileKeyStyle: ButtonStyle {
             .frame(maxWidth: .infinity, minHeight: height)
             .background {
                 RoundedRectangle(cornerRadius: 11)
-                    .fill((shortcut ? Color.honey : Color.ivory).gradient)
-                    .shadow(color: shortcut ? .brown : Color(white: 0.62), radius: 0, y: down ? 0 : 3)
+                    .fill(shortcut ? Color.sunshine : .white)
+                    .shadow(color: .tileEdge.opacity(shortcut ? 0.45 : 0.24), radius: 0, y: down ? 0 : 3)
             }
             .offset(y: down ? 3 : 0)
     }
@@ -185,14 +192,14 @@ struct RoundHistory: View {
                                     HStack {
                                         Text("Round \(index + 1)").font(.headline)
                                         Spacer()
-                                        Label("Edit", systemImage: "pencil").foregroundStyle(.mintLeaf)
+                                        Label("Edit", systemImage: "pencil").foregroundStyle(.seaGreen)
                                     }
                                     HStack(spacing: 8) {
                                         ForEach(Seat.allCases, id: \.self) { seat in
                                             VStack {
                                                 Text(game.names[seat]).font(.subheadline)
                                                 Text(scores[seat].signedPoints)
-                                                    .foregroundStyle(seat.color)
+                                                    .foregroundStyle(seat.colors.ink)
                                                     .font(.title3.bold().monospacedDigit())
                                             }
                                             .lineLimit(1).minimumScaleFactor(0.6)

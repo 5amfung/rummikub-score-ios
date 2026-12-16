@@ -11,7 +11,7 @@ struct ContentView: View {
 
     var body: some View {
         ZStack {
-            Felt()
+            Color.cream.ignoresSafeArea()
             GameDisplay(pause: pause) { tabletop in
                 if let session {
                     Table(session: session, tabletop: tabletop)
@@ -47,8 +47,8 @@ struct ContentView: View {
             }
         }
         .fontDesign(.rounded)
-        .foregroundStyle(.ivory)
-        .tint(.mintLeaf)
+        .foregroundStyle(.ink)
+        .tint(.seaGreen)
         .buttonStyle(.plain)
         .onAppear(perform: load)
         .onChange(of: phase) { _, value in

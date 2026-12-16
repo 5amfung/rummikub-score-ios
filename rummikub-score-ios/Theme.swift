@@ -1,20 +1,38 @@
 import SwiftUI
 
+private extension Color {
+    init(rgb: UInt32) {
+        self.init(red: Double(rgb >> 16) / 255, green: Double((rgb >> 8) & 255) / 255, blue: Double(rgb & 255) / 255)
+    }
+}
+
 extension ShapeStyle where Self == Color {
-    static var ink: Color { Color(red: 0.026, green: 0.09, blue: 0.105) }
-    static var ivory: Color { Color(red: 1, green: 0.97, blue: 0.885) }
-    static var mintLeaf: Color { Color(red: 0.53, green: 0.96, blue: 0.74) }
-    static var coral: Color { Color(red: 1, green: 0.54, blue: 0.45) }
-    static var honey: Color { Color(red: 1, green: 0.8, blue: 0.37) }
+    static var cream: Color { Color(rgb: 0xFFF7E7) }
+    static var ink: Color { Color(rgb: 0x182F47) }
+    static var seaGreen: Color { Color(rgb: 0x00796F) }
+    static var sunshine: Color { Color(rgb: 0xFFCC48) }
+    static var warning: Color { Color(rgb: 0xA74A02) }
+    static var urgent: Color { Color(rgb: 0xC22141) }
+    static var tileEdge: Color { Color(rgb: 0x8B5725) }
+}
+
+struct TileColors {
+    let fill: Color
+    let ink: Color
+
+    static let standard = TileColors(fill: .white, ink: .ink)
+    static let primary = TileColors(fill: .seaGreen, ink: .white)
+    static let reset = TileColors(fill: .sunshine, ink: .ink)
+    static let disabled = TileColors(fill: Color(white: 0.91), ink: .ink.opacity(0.62))
 }
 
 extension Seat {
-    var color: Color {
+    var colors: TileColors {
         switch self {
-        case .first: .coral
-        case .second: Color(red: 0.45, green: 0.79, blue: 1)
-        case .third: .honey
-        case .fourth: .mintLeaf
+        case .first: TileColors(fill: Color(rgb: 0xFFBBAF), ink: Color(rgb: 0x9D213C))
+        case .second: TileColors(fill: Color(rgb: 0xA6D9FF), ink: Color(rgb: 0x154B98))
+        case .third: TileColors(fill: Color(rgb: 0xFFDB74), ink: Color(rgb: 0x7D4000))
+        case .fourth: TileColors(fill: Color(rgb: 0x8FE5C4), ink: Color(rgb: 0x006453))
         }
     }
 }
@@ -24,26 +42,19 @@ extension Int {
     var time: String { String(format: "%ld:%02ld", self / 60, self % 60) }
 }
 
-struct Felt: View {
-    var body: some View {
-        LinearGradient(colors: [Color(red: 0.06, green: 0.21, blue: 0.21), .ink, .ink],
-                       startPoint: .topLeading, endPoint: .bottomTrailing)
-            .ignoresSafeArea()
-    }
-}
-
 struct ActionStyle: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
-    var primary = false
+    var colors: TileColors = .standard
     var height: CGFloat = 54
 
     func makeBody(configuration: Configuration) -> some View {
+        let palette = enabled ? colors : .disabled
         configuration.label
             .font(.headline)
             .lineLimit(1).minimumScaleFactor(0.7)
-            .foregroundStyle(primary && enabled ? Color.ink : Color.ivory.opacity(enabled ? 1 : 0.66))
+            .foregroundStyle(palette.ink)
             .frame(maxWidth: .infinity, minHeight: height)
-            .background(primary && enabled ? Color.mintLeaf : Color.white.opacity(0.095), in: .rect(cornerRadius: 17))
+            .surface(palette.fill, radius: 17)
             .opacity(configuration.isPressed ? 0.7 : 1)
             .scaleEffect(configuration.isPressed ? 0.975 : 1)
     }
@@ -56,8 +67,8 @@ struct SeatBadge: View {
         Text("\(seat.rawValue + 1)")
             .font(.headline.bold())
             .frame(width: 32, height: 38)
-            .foregroundStyle(.ink)
-            .background(seat.color, in: .rect(cornerRadius: 8))
+            .foregroundStyle(seat.colors.ink)
+            .background(seat.colors.fill, in: .rect(cornerRadius: 8))
             .accessibilityHidden(true)
     }
 }
@@ -70,14 +81,14 @@ struct TileFan: View {
                 VStack(spacing: 6) {
                     Text("\(seat.rawValue + 1)")
                         .font(.system(size: 48, weight: .heavy, design: .rounded))
-                        .foregroundStyle(seat.color.mix(with: .black, by: 0.24))
-                    Circle().fill(.black.opacity(0.09)).frame(width: 11, height: 11)
+                        .foregroundStyle(seat.colors.ink)
+                    Circle().fill(seat.colors.fill).frame(width: 11, height: 11)
                         .shadow(color: .white, radius: 1, y: 1)
                 }
                 .frame(width: 66, height: 94)
-                .background(.ivory.gradient, in: .rect(cornerRadius: 13))
-                .shadow(color: .ivory.opacity(0.65), radius: 0, y: 4)
-                .shadow(color: .black.opacity(0.38), radius: 6, x: -3, y: 11)
+                .surface(radius: 13)
+                .shadow(color: .tileEdge.opacity(0.22), radius: 0, y: 4)
+                .shadow(color: .tileEdge.opacity(0.16), radius: 6, x: -3, y: 9)
                 .rotationEffect(.degrees(position * 12))
                 .offset(x: position * 51, y: position * position * 7)
             }
@@ -95,7 +106,7 @@ struct BackButton: View {
         Button(action: back) {
             Label(title, systemImage: "chevron.left")
                 .font(.headline)
-                .foregroundStyle(.mintLeaf)
+                .foregroundStyle(.seaGreen)
                 .frame(minHeight: 44)
                 .contentShape(.rect)
         }
@@ -103,12 +114,15 @@ struct BackButton: View {
 }
 
 extension View {
-    func surface(_ color: Color = .white.opacity(0.065), radius: CGFloat = 20) -> some View {
-        background(color, in: .rect(cornerRadius: radius))
-            .overlay {
-                RoundedRectangle(cornerRadius: radius)
-                    .strokeBorder(.white.opacity(0.08))
-                    .allowsHitTesting(false)
-            }
+    func surface(_ color: Color = .white, radius: CGFloat = 20) -> some View {
+        let shape = RoundedRectangle(cornerRadius: radius)
+        return background {
+            shape.fill(color)
+                .shadow(color: .tileEdge.opacity(0.14), radius: 2, y: 2)
+        }
+        .overlay {
+            shape.strokeBorder(.tileEdge.opacity(0.16))
+                .allowsHitTesting(false)
+        }
     }
 }

@@ -47,7 +47,7 @@ struct GameHistory: View {
                 .scrollIndicators(.hidden)
             }
             Button("New Game", systemImage: "plus", action: session.setup)
-                .buttonStyle(ActionStyle(primary: true, height: 60))
+                .buttonStyle(ActionStyle(colors: .primary, height: 60))
         }
         .padding(.vertical, 12)
         .padding(.horizontal, 20)
@@ -58,7 +58,7 @@ struct GameHistory: View {
         VStack(spacing: 8) {
             Text("Ready for a game?").font(.title2.bold())
             Text("Keep score and time each turn for four players.")
-                .foregroundStyle(.ivory.opacity(0.76))
+                .foregroundStyle(.ink.opacity(0.76))
                 .frame(maxWidth: 260)
         }
         .multilineTextAlignment(.center)
@@ -74,11 +74,11 @@ private struct GameCard: View {
             HStack {
                 Text(active ? "In progress" : "Finished")
                     .font(.subheadline.bold())
-                    .foregroundStyle(active ? Color.mintLeaf : Color.ivory)
+                    .foregroundStyle(active ? Color.seaGreen : Color.ink)
                 Text(game.rounds.count == 1 ? "1 round" : "\(game.rounds.count) rounds")
-                    .font(.subheadline).foregroundStyle(.ivory.opacity(0.76))
+                    .font(.subheadline).foregroundStyle(.ink.opacity(0.76))
                 Spacer()
-                Image(systemName: "chevron.right").foregroundStyle(.ivory.opacity(0.76))
+                Image(systemName: "chevron.right").foregroundStyle(.ink.opacity(0.76))
             }
             let totals = game.totals
             HStack(spacing: 6) {
@@ -86,17 +86,17 @@ private struct GameCard: View {
                     VStack(spacing: 4) {
                         Text(game.names[seat]).font(.subheadline.weight(.medium))
                         Text(totals[seat].signedPoints).font(.title3.bold().monospacedDigit())
-                            .foregroundStyle(seat.color)
+                            .foregroundStyle(seat.colors.ink)
                     }
                     .lineLimit(1).minimumScaleFactor(0.65)
                     .frame(maxWidth: .infinity)
                 }
             }
             Text(game.created.formatted(date: .abbreviated, time: .shortened))
-                .font(.caption).foregroundStyle(.ivory.opacity(0.76))
+                .font(.caption).foregroundStyle(.ink.opacity(0.76))
         }
         .padding(16)
-        .surface(active ? .mintLeaf.opacity(0.1) : .white.opacity(0.06))
+        .surface(active ? .white.mix(with: .seaGreen, by: 0.06) : .white)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(active ? "In progress" : "Finished"), \(game.created.formatted(date: .abbreviated, time: .shortened))")
         .accessibilityValue(scoreSummary)
@@ -120,7 +120,7 @@ struct Setup: View {
             VStack(alignment: .leading, spacing: 16) {
                 BackButton(title: "Game History", back: session.history)
                 Text("New Game").font(.largeTitle.bold())
-                Text("Player names").font(.headline).foregroundStyle(.ivory.opacity(0.76))
+                Text("Player names").font(.headline).foregroundStyle(.ink.opacity(0.76))
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: tabletop ? 2 : 1), spacing: 14) {
                     ForEach(Seat.allCases, id: \.self) { seat in
                         HStack(spacing: 14) {
@@ -153,10 +153,10 @@ struct StartGameControls: View {
         VStack(spacing: 16) {
             if session.book.activeID != nil {
                 Text("Starting a new game finishes your current game.")
-                    .font(.footnote).foregroundStyle(.ivory.opacity(0.76))
+                    .font(.footnote).foregroundStyle(.ink.opacity(0.76))
             }
             Button("Start Game", systemImage: "play.fill", action: session.start)
-                .buttonStyle(ActionStyle(primary: true))
+                .buttonStyle(ActionStyle(colors: .primary))
                 .disabled(session.names.values.contains { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty })
         }
     }
@@ -175,9 +175,9 @@ struct Results: View {
                 Button("Round History", systemImage: "list.number", action: session.showRounds)
                     .buttonStyle(ActionStyle())
                 Button("Continue Game", systemImage: "play.fill") { session.setActive(true) }
-                    .buttonStyle(ActionStyle(primary: true))
+                    .buttonStyle(ActionStyle(colors: .primary))
                 if session.book.activeID != nil {
-                    Text("Continuing finishes your current game.").font(.footnote).foregroundStyle(.ivory.opacity(0.76))
+                    Text("Continuing finishes your current game.").font(.footnote).foregroundStyle(.ink.opacity(0.76))
                 }
             }
             .padding(20).frame(maxWidth: 580)
@@ -194,7 +194,7 @@ struct Standings: View {
         VStack(alignment: .leading, spacing: compact ? 6 : 14) {
             Text("Final Standings").font(.largeTitle.bold())
             Text(game.created.formatted(date: .abbreviated, time: .shortened))
-                .foregroundStyle(.ivory.opacity(0.76))
+                .foregroundStyle(.ink.opacity(0.76))
             ForEach(game.standings, id: \.seat) { standing in
                 HStack(spacing: 12) {
                     SeatBadge(seat: standing.seat)
@@ -210,7 +210,7 @@ struct Standings: View {
                     }
                     Text(standing.total.signedPoints)
                         .font(.title.bold().monospacedDigit())
-                        .foregroundStyle(standing.seat.color)
+                        .foregroundStyle(standing.seat.colors.ink)
                         .lineLimit(1).minimumScaleFactor(0.6)
                 }
                 .padding(compact ? 8 : 16)
@@ -224,9 +224,9 @@ struct Standings: View {
 private extension Medal {
     var color: Color {
         switch self {
-        case .gold: .honey
-        case .silver: Color(white: 0.85)
-        case .bronze: Color(red: 0.89, green: 0.55, blue: 0.31)
+        case .gold: Color(red: 0.53, green: 0.36, blue: 0)
+        case .silver: Color(white: 0.37)
+        case .bronze: Color(red: 0.58, green: 0.26, blue: 0.12)
         }
     }
 }
