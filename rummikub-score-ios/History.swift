@@ -327,7 +327,7 @@ struct Standings: View {
                 }
                 .padding(.horizontal, tabletop ? 14 : 12)
                 .frame(minHeight: tabletop ? 64 : 76, maxHeight: tabletop ? .infinity : nil)
-                .surface()
+                .surface(standing.seat.colors.fill.mix(with: .white, by: 0.5, in: .device))
                 .accessibilityElement(children: .combine)
             }
         }
