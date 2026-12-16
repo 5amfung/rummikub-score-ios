@@ -119,7 +119,7 @@ struct Setup: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 BackButton(title: "Game History", back: session.history)
-                if !tabletop { Text("New Game").font(.largeTitle.bold()) }
+                Text("New Game").font(.largeTitle.bold())
                 Text("Player names").font(.headline).foregroundStyle(.ivory.opacity(0.76))
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: tabletop ? 2 : 1), spacing: 14) {
                     ForEach(Seat.allCases, id: \.self) { seat in
@@ -136,18 +136,28 @@ struct Setup: View {
                         .padding(12).surface()
                     }
                 }
-                if session.book.activeID != nil {
-                    Text("Starting a new game finishes your current game.")
-                        .font(.footnote).foregroundStyle(.ivory.opacity(0.76))
-                }
-                Button("Start Game", systemImage: "play.fill", action: session.start)
-                    .buttonStyle(ActionStyle(primary: true))
-                    .disabled(session.names.values.contains { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty })
+                if !tabletop { StartGameControls(session: session) }
             }
             .padding(20)
             .frame(maxWidth: 580)
         }
         .scrollDismissesKeyboard(.interactively)
+    }
+}
+
+struct StartGameControls: View {
+    let session: Session
+
+    var body: some View {
+        VStack(spacing: 16) {
+            if session.book.activeID != nil {
+                Text("Starting a new game finishes your current game.")
+                    .font(.footnote).foregroundStyle(.ivory.opacity(0.76))
+            }
+            Button("Start Game", systemImage: "play.fill", action: session.start)
+                .buttonStyle(ActionStyle(primary: true))
+                .disabled(session.names.values.contains { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty })
+        }
     }
 }
 

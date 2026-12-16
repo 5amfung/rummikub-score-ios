@@ -21,17 +21,16 @@ struct Table: View {
     }
 
     @ViewBuilder private var upright: some View {
-        if let game = session.game {
+        if session.screen == .duration {
+            DurationEditor(session: session, tabletop: tabletop)
+        } else if let game = session.game {
             if session.active {
                 Scoreboard(game: game, clock: session.clock)
             } else {
                 Standings(game: game, compact: true)
             }
         } else if session.screen == .setup {
-            VStack(spacing: 22) {
-                Text("New Game").font(.largeTitle.bold())
-                PlayerTotals(names: session.names, totals: Four { _ in 0 }, wide: true, tight: false)
-            }
+            Setup(session: session, tabletop: true)
         } else {
             VStack(spacing: 20) {
                 TileFan()
@@ -44,7 +43,13 @@ struct Table: View {
         if let game = session.game {
             panel(game: game)
         } else if session.screen == .setup {
-            Setup(session: session, tabletop: tabletop)
+            if tabletop {
+                StartGameControls(session: session)
+                    .padding(20)
+                    .frame(maxWidth: 580)
+            } else {
+                Setup(session: session, tabletop: false)
+            }
         } else {
             GameHistory(session: session, tabletop: tabletop)
         }
@@ -75,7 +80,12 @@ struct Table: View {
                        correcting: true, cancel: session.cancelEntry, save: session.saveEntry)
         case .rounds: RoundHistory(game: game, session: session)
         case .standings: Results(session: session, game: game, tabletop: tabletop)
-        case .duration: DurationEditor(session: session)
+        case .duration:
+            if tabletop {
+                TileFan().frame(maxHeight: .infinity)
+            } else {
+                DurationEditor(session: session, tabletop: tabletop)
+            }
         default: EmptyView()
         }
     }
@@ -149,7 +159,7 @@ private struct PlayerTotals: View {
                 VStack(alignment: .leading, spacing: tight ? 0 : 6) {
                     HStack(spacing: 6) {
                         Circle().fill(seat.color).frame(width: 8, height: 8)
-                        Text(names[seat].isEmpty ? "Player \(seat.rawValue + 1)" : names[seat]).font(.headline)
+                        Text(names[seat]).font(.headline)
                     }
                     Text(totals[seat].signedPoints)
                         .font(.system(size: tight ? 31 : 42, weight: .bold, design: .rounded))
@@ -229,12 +239,21 @@ private struct TimerControls: View {
 
 private struct DurationEditor: View {
     @Bindable var session: Session
+    let tabletop: Bool
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                BackButton(title: "Cancel", back: session.backToGame)
-                Text("Turn Duration").font(.title.bold())
+            VStack(alignment: .leading, spacing: tabletop ? 12 : 20) {
+                if tabletop {
+                    HStack {
+                        BackButton(title: "Cancel", back: session.backToGame)
+                        Spacer()
+                        Text("Turn Duration").font(.title.bold())
+                    }
+                } else {
+                    BackButton(title: "Cancel", back: session.backToGame)
+                    Text("Turn Duration").font(.title.bold())
+                }
                 HStack {
                     TextField("Seconds", text: $session.durationText)
                         .keyboardType(.numberPad)
@@ -255,7 +274,9 @@ private struct DurationEditor: View {
                     .buttonStyle(ActionStyle(primary: true))
                     .disabled(seconds < 30)
             }
-            .padding(20).frame(maxWidth: 520)
+            .padding(.horizontal, 20)
+            .padding(.vertical, tabletop ? 6 : 20)
+            .frame(maxWidth: 520)
         }
         .scrollDismissesKeyboard(.interactively)
     }

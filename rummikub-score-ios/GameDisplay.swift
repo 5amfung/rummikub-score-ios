@@ -25,6 +25,7 @@ struct GameDisplay<Content: View>: View {
                 if blocked { pause() }
             }
         }
+        .ignoresSafeArea(.keyboard, edges: hinge == nil ? [] : .bottom)
         .onHingeChange { _, context in
             hinge = context.hinge?.status
         }
