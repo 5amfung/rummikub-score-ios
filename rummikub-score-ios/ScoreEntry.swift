@@ -40,18 +40,12 @@ struct ScoreEntry: View {
                     }
                     feedback
                 }
-                HStack(spacing: 12) {
-                    subtotal
-                    Spacer(minLength: 0)
-                    if tabletop { feedback }
-                    undoButtons
-                }
-                .padding(.top, tabletop ? 10 : 0)
                 keypad
+                    .padding(.top, tabletop ? 10 : 0)
                 if !tabletop { saveButton }
             }
             .padding(.horizontal, 16)
-            .padding(.vertical, tabletop ? 4 : 12)
+            .padding(.vertical, tabletop ? 2 : 12)
             .frame(maxWidth: tabletop ? 900 : 570)
             .frame(maxWidth: .infinity)
         }
@@ -102,16 +96,17 @@ struct ScoreEntry: View {
     }
 
     private var undoButtons: some View {
-        HStack(spacing: 8) {
+        Group {
             Button(action: withHaptic { draft.backspace() }) {
                 Label("Backspace", systemImage: "delete.left")
                     .labelStyle(.iconOnly).font(.title2.bold())
-                    .frame(width: 68, height: 54).surface(radius: 12)
+                    .frame(minWidth: 0, maxWidth: .infinity, minHeight: keyHeight).surface(radius: 12)
                     .contentShape(.rect)
             }
             Button(action: withHaptic { draft.clear() }) {
                 Text("Clear").font(.title3.bold())
-                    .frame(minWidth: 80, minHeight: 54).surface(radius: 12)
+                    .lineLimit(1).minimumScaleFactor(0.7)
+                    .frame(minWidth: 0, maxWidth: .infinity, minHeight: keyHeight).surface(radius: 12)
                     .contentShape(.rect)
             }
         }
@@ -156,13 +151,23 @@ struct ScoreEntry: View {
     }
 
     private var keypad: some View {
-        VStack(spacing: tabletop ? 9 : 10) {
+        Grid(horizontalSpacing: 8, verticalSpacing: tabletop ? 8 : 10) {
+            GridRow {
+                subtotal
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .gridCellColumns(tabletop ? 1 : 2)
+                    .gridCellUnsizedAxes(.horizontal)
+                if tabletop {
+                    feedback.gridCellColumns(2).gridCellUnsizedAxes(.horizontal)
+                }
+                undoButtons
+            }
             ForEach(Seat.allCases, id: \.self) { seat in
-                HStack(spacing: 8) {
+                GridRow {
                     if tabletop { player(seat).frame(width: 220) }
                     ForEach(Self.keyRows[seat], id: \.self) { value in
                         Button(String(value), action: withHaptic { draft.add(value) })
-                            .buttonStyle(TileKeyStyle(shortcut: value > 13, height: keyHeight))
+                            .buttonStyle(TileKeyStyle(shortcut: value == Self.keyRows[seat].last, height: keyHeight))
                     }
                 }
             }
@@ -180,7 +185,7 @@ private struct TileKeyStyle: ButtonStyle {
             .font(.system(size: 32, weight: .heavy, design: .rounded))
             .lineLimit(1).minimumScaleFactor(0.72)
             .foregroundStyle(.ink)
-            .frame(maxWidth: .infinity, minHeight: height)
+            .frame(minWidth: 0, maxWidth: .infinity, minHeight: height)
             .contentShape(.rect)
             .background {
                 RoundedRectangle(cornerRadius: 11)
