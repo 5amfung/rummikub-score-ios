@@ -1,9 +1,10 @@
 import SwiftUI
 
-@main struct MyApp: App {
+@main struct TileScoreApp: App {
     var body: some Scene {
         WindowGroup {
             ContentView()
+                .preferredColorScheme(.dark)
         }
     }
 }

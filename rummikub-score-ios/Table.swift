@@ -1,0 +1,238 @@
+import SwiftUI
+
+struct Table: View {
+    let session: Session
+
+    var body: some View {
+        GeometryReader { geometry in
+            let split = geometry.reservedRegions(kind: .division).contains { $0.frame.width > $0.frame.height }
+            Group {
+                if split, let game = session.game {
+                    ArrangementView {
+                        Scoreboard(game: game, clock: session.clock, finished: !session.active)
+                            .padding(.horizontal, 20)
+                            .padding(.vertical, 8)
+                    } secondary: {
+                        panel(game: game, tabletop: true)
+                    }
+                    .arrangementViewStyle(.split.axes(.vertical))
+                } else if let game = session.game {
+                    panel(game: game, tabletop: false)
+                } else if session.screen == .setup {
+                    Setup(session: session)
+                } else {
+                    GameHistory(session: session)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
+    @ViewBuilder private func panel(game: Game, tabletop: Bool) -> some View {
+        if session.screen == .play {
+            Play(session: session, game: game, tabletop: tabletop)
+        } else {
+            VStack(spacing: 0) {
+                if tabletop && session.active && session.screen != .duration {
+                    TimerControls(session: session, compact: true)
+                        .padding(.horizontal, 16).padding(.top, 4)
+                        .onDisappear { session.clock.pause() }
+                }
+                details(game: game)
+            }
+        }
+    }
+
+    @ViewBuilder private func details(game: Game) -> some View {
+        @Bindable var session = session
+        switch session.screen {
+        case .score:
+            ScoreEntry(names: game.names, draft: $session.draft, number: game.rounds.count + 1,
+                       correcting: false, cancel: session.cancelEntry, save: session.saveEntry)
+        case .correct(let index):
+            ScoreEntry(names: game.names, draft: $session.draft, number: index + 1,
+                       correcting: true, cancel: session.cancelEntry, save: session.saveEntry)
+        case .rounds: RoundHistory(game: game, session: session)
+        case .standings: Results(session: session, game: game)
+        case .duration: DurationEditor(session: session)
+        default: EmptyView()
+        }
+    }
+}
+
+private struct Play: View {
+    let session: Session
+    let game: Game
+    let tabletop: Bool
+
+    var body: some View {
+        GeometryReader { geometry in
+            let compact = geometry.size.height < 470
+            VStack(spacing: compact ? 6 : 14) {
+                HStack {
+                    BackButton(title: "Games", back: session.history)
+                    Spacer()
+                    Text("Round \(game.rounds.count + 1)").font(.headline)
+                    Spacer()
+                    Button("End Game") { session.setActive(false) }
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.coral).frame(minHeight: 44)
+                }
+                if tabletop {
+                    Spacer(minLength: 0)
+                } else {
+                    Scoreboard(game: game, clock: session.clock)
+                }
+                TimerControls(session: session, compact: compact)
+                HStack(spacing: 10) {
+                    Button("End Round", systemImage: "checkmark.circle") { session.scoreRound() }
+                    Button("Round History", systemImage: "list.number", action: session.showRounds)
+                }
+                .buttonStyle(ActionStyle(height: compact ? 46 : 56))
+                if tabletop { Spacer(minLength: 0) }
+            }
+            .padding(.vertical, compact ? 4 : 12)
+            .padding(.horizontal, 18)
+            .frame(maxWidth: 820)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+}
+
+private struct Scoreboard: View {
+    let game: Game
+    let clock: TurnClock
+    var finished = false
+
+    var body: some View {
+        GeometryReader { geometry in
+            let wide = geometry.size.width > 510 || geometry.size.height < 320
+            let tight = geometry.size.height < 245
+            let totals = game.totals
+            VStack(spacing: tight ? 5 : 14) {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 9), count: wide ? 4 : 2),
+                          spacing: 9) {
+                    ForEach(Seat.allCases, id: \.self) { seat in
+                        VStack(alignment: .leading, spacing: tight ? 0 : 6) {
+                            HStack(spacing: 6) {
+                                Circle().fill(seat.color).frame(width: 8, height: 8)
+                                Text(game.names[seat]).font(.headline)
+                            }
+                            Text(totals[seat].signedPoints)
+                                .font(.system(size: tight ? 31 : 42, weight: .bold, design: .rounded))
+                                .monospacedDigit()
+                                .foregroundStyle(seat.color)
+                        }
+                        .lineLimit(1).minimumScaleFactor(0.55)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, tight ? 9 : 14)
+                        .padding(.vertical, tight ? 5 : 12)
+                        .surface(seat.color.opacity(0.095), radius: 16)
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+                if finished {
+                    Spacer()
+                    Text("Final Standings").font(.title.bold())
+                    Spacer()
+                } else {
+                    Countdown(clock: clock)
+                }
+            }
+        }
+    }
+}
+
+private struct Countdown: View {
+    let clock: TurnClock
+
+    private var color: Color {
+        switch clock.seconds {
+        case ...5: .coral
+        case ...15: .honey
+        default: .ivory
+        }
+    }
+
+    var body: some View {
+        GeometryReader { geometry in
+            let compact = geometry.size.height < 146
+            VStack(spacing: compact ? 0 : 8) {
+                if !compact {
+                    Text(clock.status.uppercased()).font(.subheadline.bold()).tracking(3)
+                        .foregroundStyle(color)
+                }
+                Text(clock.seconds.time)
+                    .font(.system(size: min(geometry.size.width * 0.36, geometry.size.height * (compact ? 0.72 : 0.54)),
+                                  weight: .bold, design: .rounded))
+                    .monospacedDigit().lineLimit(1).minimumScaleFactor(0.25)
+                    .foregroundStyle(color)
+                    .accessibilityLabel("\(clock.status), \(clock.seconds) seconds")
+                ProgressView(value: Double(clock.seconds), total: Double(clock.duration))
+                    .tint(clock.seconds <= 15 ? color : .mintLeaf)
+                    .accessibilityHidden(true)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+}
+
+private struct TimerControls: View {
+    let session: Session
+    let compact: Bool
+
+    var body: some View {
+        let clock = session.clock
+        let height: CGFloat = compact ? 46 : 68
+        HStack(spacing: 10) {
+            Button(clock.action, systemImage: clock.running ? "pause.fill" : "play.fill") {
+                session.clock.toggle()
+            }
+            .buttonStyle(ActionStyle(primary: true, height: height))
+            Button("Reset", systemImage: "arrow.counterclockwise") { session.clock.reset() }
+                .buttonStyle(ActionStyle(height: height))
+                .frame(maxWidth: compact ? 145 : 110)
+            if session.screen == .play {
+                Button("Turn duration", systemImage: "timer", action: session.showDuration)
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(ActionStyle(height: height))
+                    .frame(width: height)
+                    .accessibilityValue("\(clock.duration) seconds")
+            }
+        }
+    }
+}
+
+private struct DurationEditor: View {
+    @Bindable var session: Session
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                BackButton(title: "Cancel", back: session.backToGame)
+                Text("Turn Duration").font(.title.bold())
+                HStack {
+                    TextField("Seconds", text: $session.durationText)
+                        .keyboardType(.numberPad)
+                        .font(.largeTitle.bold().monospacedDigit())
+                    Text("seconds").foregroundStyle(.secondary)
+                }
+                .padding().surface()
+                HStack {
+                    ForEach([30, 60, 90, 120], id: \.self) { value in
+                        Button("\(value)s") { session.durationText = String(value) }
+                            .buttonStyle(ActionStyle(height: 44))
+                    }
+                }
+                Text("Enter at least 30 seconds. Saving resets this turn.")
+                    .font(.subheadline).foregroundStyle(.secondary)
+                let seconds = Int(session.durationText) ?? 0
+                Button("Save Duration") { session.configure(seconds: seconds) }
+                    .buttonStyle(ActionStyle(primary: true))
+                    .disabled(seconds < 30)
+            }
+            .padding(20).frame(maxWidth: 520)
+        }
+        .scrollDismissesKeyboard(.interactively)
+    }
+}
