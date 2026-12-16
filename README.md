@@ -14,7 +14,7 @@ xcodebuild -scheme rummikub-score-ios -destination 'generic/platform=iOS Simulat
 ## Play a game
 
 1. In Game History, choose New Game and enter four names. Creating a game finishes the current one.
-2. Tap Start to begin a minute. Use the timer icon to set any whole number of seconds from 30 up. The timer warns at 15, beeps at five through one and buzzes at zero. Reset prepares the next turn.
+2. Tap **Start** to begin a minute. **Reset** prepares the next turn. Use the timer icon to set any whole number of seconds from 30 up. On Duo, the icon sits beside **Round History**, below the two large timer buttons. The timer warns at 15, beeps at five through one, and buzzes at zero.
 3. Tap **End Round**. The first player is selected. Enter the three losing players' tiles in any order. Each number adds that many points to the selected player's penalty. **Backspace** removes the last tap.
 4. Leave the winner blank. Once three players have penalties, the fourth gets a crown and the sum of their points. If all four have penalties, select the winner and tap **Clear**.
 5. Check the four signed scores. **Save Round** updates the totals. **Resume Round** discards the draft and restores the time held when scoring began.

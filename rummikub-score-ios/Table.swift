@@ -114,21 +114,24 @@ private struct Play: View {
                         .foregroundStyle(.coral).frame(minHeight: 44)
                 }
                 if tabletop {
-                    Spacer(minLength: 0)
+                    TabletopTimer(session: session)
                 } else {
                     Scoreboard(game: game, clock: session.clock)
+                    TimerControls(session: session, compact: compact)
                 }
-                TimerControls(session: session, compact: compact && !tabletop)
+                let actionHeight: CGFloat = compact ? 46 : 56
                 HStack(spacing: 10) {
                     Button("End Round", systemImage: "checkmark.circle") { session.scoreRound() }
                     Button("Round History", systemImage: "list.number", action: session.showRounds)
+                    if tabletop {
+                        DurationButton(session: session, size: actionHeight)
+                    }
                 }
-                .buttonStyle(ActionStyle(height: compact ? 46 : 56))
-                if tabletop { Spacer(minLength: 0) }
+                .buttonStyle(ActionStyle(height: actionHeight))
             }
             .padding(.vertical, compact ? 4 : 12)
             .padding(.horizontal, 18)
-            .frame(maxWidth: 820)
+            .frame(maxWidth: tabletop ? .infinity : 820)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
@@ -216,6 +219,43 @@ private struct Countdown: View {
     }
 }
 
+private struct TabletopTimer: View {
+    let session: Session
+
+    var body: some View {
+        GeometryReader { geometry in
+            let size = min(geometry.size.height * 0.21, geometry.size.width * 0.065)
+            let clock = session.clock
+            HStack(spacing: 14) {
+                button(clock.action, icon: clock.running ? "pause.fill" : "play.fill", size: size, primary: true) {
+                    session.clock.toggle()
+                }
+                button("Reset", icon: "arrow.counterclockwise", size: size) {
+                    session.clock.reset()
+                }
+            }
+        }
+    }
+
+    private func button(_ title: String, icon: String, size: CGFloat, primary: Bool = false,
+                        action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: size * 0.3) {
+                Image(systemName: icon)
+                    .font(.system(size: size * 2, weight: .bold))
+                    .accessibilityHidden(true)
+                Text(title)
+                    .font(.system(size: size, weight: .heavy, design: .rounded))
+                    .lineLimit(1).minimumScaleFactor(0.7)
+            }
+            .foregroundStyle(primary ? Color.ink : .ivory)
+            .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity)
+            .background(primary ? Color.mintLeaf : Color.white.opacity(0.12), in: .rect(cornerRadius: 24))
+            .contentShape(.rect)
+        }
+    }
+}
+
 private struct TimerControls: View {
     let session: Session
     let compact: Bool
@@ -232,13 +272,22 @@ private struct TimerControls: View {
                 .buttonStyle(ActionStyle(height: height))
                 .frame(maxWidth: compact ? 145 : 110)
             if session.screen == .play {
-                Button("Turn duration", systemImage: "timer", action: session.showDuration)
-                    .labelStyle(.iconOnly)
-                    .buttonStyle(ActionStyle(height: height))
-                    .frame(width: height)
-                    .accessibilityValue("\(clock.duration) seconds")
+                DurationButton(session: session, size: height)
             }
         }
+    }
+}
+
+private struct DurationButton: View {
+    let session: Session
+    let size: CGFloat
+
+    var body: some View {
+        Button("Turn duration", systemImage: "timer", action: session.showDuration)
+            .labelStyle(.iconOnly)
+            .buttonStyle(ActionStyle(height: size))
+            .frame(width: size)
+            .accessibilityValue("\(session.clock.duration) seconds")
     }
 }
 
