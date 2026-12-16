@@ -195,3 +195,43 @@ private func withStore(_ verify: (Scorebook, URL) throws -> Void) throws {
         #expect(session.error == nil)
     }
 }
+
+@Test func rejectsDamagedRoundsWithoutReplacingTheArchive() throws {
+    try withStore { book, file in
+        try book.start(names)
+        let id = try #require(book.activeID)
+        try book.save(round(), game: id)
+        let json = try String(contentsOf: file, encoding: .utf8)
+        let broken = json.replacingOccurrences(of: #""first":10"#, with: #""first":-10"#)
+        #expect(broken != json)
+        try broken.write(to: file, atomically: true, encoding: .utf8)
+        #expect(throws: Scorebook.InvalidInput.invalidRound) { try Scorebook(file: file) }
+        #expect(try String(contentsOf: file, encoding: .utf8) == broken)
+    }
+}
+
+@Test func interruptedCorrectionKeepsTheDraftAndTime() throws {
+    try withStore { book, file in
+        try book.start(names)
+        let original = try round()
+        try book.save(original, game: #require(book.activeID))
+        let session = Session(book: book)
+        session.open(book.games[0])
+        session.showRounds()
+        session.edit(0, round: original)
+        session.draft.select(.second)
+        session.draft.add(13)
+        let start = ContinuousClock.now
+        session.clock.toggle(at: start)
+        session.clock.pause(at: start + .seconds(7))
+        #expect(session.screen == .correct(index: 0))
+        #expect(session.draft.selected == .second)
+        #expect(session.draft.selectedTiles == [20, 13])
+        #expect(try Scorebook(file: file).games[0].totals.values == [-10, -20, -30, 60])
+        session.saveEntry()
+        #expect(session.screen == .rounds)
+        #expect(session.clock.seconds == 53)
+        #expect(session.clock.action == "Resume")
+        #expect(try Scorebook(file: file).games[0].totals.values == [-10, -33, -30, 73])
+    }
+}

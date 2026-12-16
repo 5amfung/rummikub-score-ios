@@ -2,12 +2,31 @@ import Foundation
 import Observation
 
 @Observable final class Scorebook {
-    enum InvalidInput: Error { case missingName, missingGame, invalidDuration }
+    enum InvalidInput: Error { case missingName, missingGame, invalidDuration, invalidRound, invalidArchive }
 
     private struct Archive: Codable {
         var games: [Game] = []
         var activeID: UUID?
         var seconds = 60
+
+        func validate() throws {
+            guard seconds >= 30 else { throw InvalidInput.invalidDuration }
+            let ids = Set(games.map(\.id))
+            guard ids.count == games.count else { throw InvalidInput.invalidArchive }
+            if let activeID, !ids.contains(activeID) { throw InvalidInput.missingGame }
+            for game in games {
+                guard !game.names.values.contains("") else { throw InvalidInput.missingName }
+                var awarded = 0
+                for round in game.rounds {
+                    for seat in Seat.allCases {
+                        let penalty = round.penalties[seat]
+                        guard seat == round.winner ? penalty == 0 : penalty > 0,
+                              penalty <= Int.max - awarded else { throw InvalidInput.invalidRound }
+                        awarded += penalty
+                    }
+                }
+            }
+        }
     }
 
     private let file: URL
@@ -20,7 +39,7 @@ import Observation
         self.file = file
         do {
             let saved = try JSONDecoder().decode(Archive.self, from: Data(contentsOf: file))
-            guard saved.seconds >= 30 else { throw InvalidInput.invalidDuration }
+            try saved.validate()
             archive = saved
         } catch CocoaError.fileReadNoSuchFile {
             archive = Archive()
@@ -49,6 +68,7 @@ import Observation
 
     func save(_ round: Round, game id: UUID, replacing index: Int? = nil) throws {
         guard let game = games.firstIndex(where: { $0.id == id }) else { throw InvalidInput.missingGame }
+        if let index, !games[game].rounds.indices.contains(index) { throw InvalidInput.invalidRound }
         try commit {
             if let index {
                 $0.games[game].rounds[index] = round

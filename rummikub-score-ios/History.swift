@@ -40,6 +40,7 @@ struct GameHistory: View {
                             Button { session.open(game) } label: {
                                 GameCard(game: game, active: session.book.activeID == game.id)
                             }
+                            .accessibilityHint("Review scores and rounds")
                         }
                     }
                 }
@@ -96,6 +97,16 @@ private struct GameCard: View {
         }
         .padding(16)
         .surface(active ? .mintLeaf.opacity(0.1) : .white.opacity(0.06))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(active ? "In progress" : "Finished"), \(game.created.formatted(date: .abbreviated, time: .shortened))")
+        .accessibilityValue(scoreSummary)
+    }
+
+    private var scoreSummary: String {
+        let totals = game.totals
+        let scores = Seat.allCases.map { "\(game.names[$0]) \(totals[$0].signedPoints)" }
+        let rounds = game.rounds.count == 1 ? "1 round" : "\(game.rounds.count) rounds"
+        return ([rounds] + scores).joined(separator: ", ")
     }
 }
 
