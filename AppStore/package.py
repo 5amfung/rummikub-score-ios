@@ -40,6 +40,10 @@ icon = Path("../rummikub-score-ios/Assets.xcassets/AppIcon.appiconset/TileScore.
 check_png(icon, 1024, 1024)
 assets = [Path("README.md"), Path("overview.png")]
 assets.extend(locale / item for item in ["listing.md", "support.md", "privacy.md", "review-notes.txt"])
+for filename, width, height in [("header.png", 3840, 1646), ("search-results.png", 3840, 2560)]:
+    file = locale / filename
+    check_png(file, width, height)
+    assets.append(file)
 with tempfile.TemporaryDirectory() as scratch:
     rows = []
     for device, width, height in [("iPhone", 1320, 2868), ("iPhone-Duo", 2007, 2853)]:
