@@ -1,0 +1,10 @@
+ts	phase	decision	why	evidence	result
+2026-12-16T18:59:48Z	scope	Make an English iPhone listing and a separate Duo set	The target supports iPhone and has a tabletop layout	rummikub-score-ios/GameDisplay.swift	Capture build succeeded
+2026-12-16T19:03:20Z	capture	Play five rounds in an isolated simulator build	The same names and totals connect the screenshots and preview	AppStore/source/round.mp4	Leo wins 36 to 34
+2026-12-16T19:03:56Z	layout	Use native Duo captures in portrait	Only this orientation puts the controls below the fold	AppStore/source/iPhone-Duo/score.png	Verified the keypad and totals together
+2026-12-16T19:06:54Z	design	Move the decorative numbers in from the edge and check the set at thumbnail size	The first layout clipped a number	AppStore/overview.png	All ten compositions checked
+2026-12-16T19:06:54Z	preview	Caption the screen recording and add an original instrumental track	The scoring sequence needs to work on mute	AppStore/en-US/preview.mp4	Checked each caption and the encoded streams
+2026-12-16T19:06:54Z	copy	Leave contact details out of both drafts	User requested the omission	AppStore/en-US/support.md	Support URL remains a submission dependency
+2026-12-16T19:08:11Z	verification	Check each field and media file before packaging	App Store Connect sets field and format limits	AppStore/package.py	18 archive entries passed integrity checks, 22 app tests passed
+2026-12-16T19:08:55Z	review	Keep the audit local after automatic approval rejected external review	External review would disclose the private project and transcript	.audit/listing.tsv	BLOCKED: independent review
+2026-12-16T19:08:55Z	handoff	Use promotional text that explains how all four totals update	The example of a two-point win depends on seeing the preview	AppStore/en-US/listing.md	Rebuilt and verified the ZIP
