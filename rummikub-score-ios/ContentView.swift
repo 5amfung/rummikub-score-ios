@@ -12,9 +12,9 @@ struct ContentView: View {
     var body: some View {
         ZStack {
             Color.cream.ignoresSafeArea()
-            GameDisplay(pause: pause) { tabletop in
+            GameDisplay(pause: pause) { split in
                 if let session {
-                    Table(session: session, tabletop: tabletop)
+                    Table(session: session, split: split)
                         .overlay(alignment: .top) {
                             if let error = session.error {
                                 Button { session.error = nil } label: {

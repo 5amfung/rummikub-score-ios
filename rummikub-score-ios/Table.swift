@@ -2,19 +2,23 @@ import SwiftUI
 
 struct Table: View {
     let session: Session
-    let tabletop: Bool
+    let split: TableSplit?
+
+    private var tabletop: Bool { split != nil }
 
     var body: some View {
-        if tabletop {
-            ArrangementView {
+        if let split {
+            VStack(spacing: 0) {
                 upright
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .padding(.horizontal, 20)
                     .padding(.vertical, 8)
-            } secondary: {
-                controls.frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .frame(height: split.upperHeight)
+                Spacer(minLength: 0)
+                controls
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .frame(height: split.lowerHeight)
             }
-            .arrangementViewStyle(.split.axes(.vertical))
         } else {
             controls
         }

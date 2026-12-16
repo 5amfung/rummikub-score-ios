@@ -1,23 +1,43 @@
 import SwiftUI
 
+struct TableSplit {
+    let upperHeight: CGFloat
+    let lowerHeight: CGFloat
+
+    init?(geometry: GeometryProxy, hinge: DeviceHinge.Status?) {
+        guard hinge == .fullyOpen || hinge == .partiallyOpen else { return nil }
+        let size = geometry.size
+        let division = geometry.reservedRegions(kind: .division, options: .includeInactive).first
+        if let fold = division?.frame {
+            guard fold.width > fold.height else { return nil }
+            upperHeight = fold.minY
+            lowerHeight = size.height - fold.maxY
+        } else {
+            guard size.height > size.width else { return nil }
+            let insets = geometry.safeAreaInsets
+            let center = (size.height + insets.bottom - insets.top) / 2
+            let clearance: CGFloat = 24
+            upperHeight = center - clearance
+            lowerHeight = size.height - center - clearance
+        }
+    }
+}
+
 struct GameDisplay<Content: View>: View {
     let pause: () -> Void
-    @ViewBuilder let content: (_ tabletop: Bool) -> Content
+    @ViewBuilder let content: (_ split: TableSplit?) -> Content
 
     @State private var hinge: DeviceHinge.Status?
 
     var body: some View {
         GeometryReader { geometry in
-            let horizontal = geometry.reservedRegions(kind: .division).contains {
-                $0.isActive && $0.frame.width > $0.frame.height
-            }
-            let tabletop = hinge == .partiallyOpen && horizontal
-            let needsSetup = hinge != nil && !tabletop
+            let split = TableSplit(geometry: geometry, hinge: hinge)
+            let needsSetup = hinge != nil && split == nil
             Group {
                 if needsSetup {
-                    TabletopGuide(sideways: hinge == .partiallyOpen)
+                    TabletopGuide(sideways: hinge != .closed)
                 } else {
-                    content(tabletop)
+                    content(split)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
