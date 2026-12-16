@@ -76,10 +76,10 @@ struct Table: View {
         switch session.screen {
         case .score:
             ScoreEntry(names: game.names, draft: $session.draft, number: game.rounds.count + 1,
-                       correcting: false, cancel: session.cancelEntry, save: session.saveEntry)
+                       tabletop: tabletop, correcting: false, cancel: session.cancelEntry, save: session.saveEntry)
         case .correct(let index):
             ScoreEntry(names: game.names, draft: $session.draft, number: index + 1,
-                       correcting: true, cancel: session.cancelEntry, save: session.saveEntry)
+                       tabletop: tabletop, correcting: true, cancel: session.cancelEntry, save: session.saveEntry)
         case .rounds: RoundHistory(game: game, session: session)
         case .standings: Results(session: session, game: game, tabletop: tabletop)
         default: EmptyView()
