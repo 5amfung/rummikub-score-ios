@@ -42,6 +42,13 @@ extension Int {
     var time: String { String(format: "%ld:%02ld", self / 60, self % 60) }
 }
 
+func withHaptic(_ action: @escaping () -> Void) -> () -> Void {
+    {
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        action()
+    }
+}
+
 struct ActionStyle: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
     var colors: TileColors = .standard
@@ -104,7 +111,7 @@ struct BackButton: View {
     let back: () -> Void
 
     var body: some View {
-        Button(action: back) {
+        Button(action: withHaptic(back)) {
             Label(title, systemImage: "chevron.left")
                 .font(.headline)
                 .foregroundStyle(.seaGreen)

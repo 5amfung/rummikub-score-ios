@@ -17,7 +17,7 @@ struct ContentView: View {
                     Table(session: session, split: split)
                         .overlay(alignment: .top) {
                             if let error = session.error {
-                                Button { session.error = nil } label: {
+                                Button(action: withHaptic { session.error = nil }) {
                                     Label(error, systemImage: "xmark.circle.fill")
                                         .padding().background(.thickMaterial, in: RoundedRectangle(cornerRadius: 18))
                                 }
@@ -33,12 +33,12 @@ struct ContentView: View {
                              : loadError)
                     } actions: {
                         if confirmingRecovery {
-                            Button("Cancel") { confirmingRecovery = false }
-                            Button("Keep Backup and Start Fresh", action: recover)
+                            Button("Cancel", action: withHaptic { confirmingRecovery = false })
+                            Button("Keep Backup and Start Fresh", action: withHaptic(recover))
                         } else {
-                            Button("Try Again", action: load)
+                            Button("Try Again", action: withHaptic(load))
                             if canRecover {
-                                Button("Back Up and Start Fresh…") { confirmingRecovery = true }
+                                Button("Back Up and Start Fresh…", action: withHaptic { confirmingRecovery = true })
                             }
                         }
                     }

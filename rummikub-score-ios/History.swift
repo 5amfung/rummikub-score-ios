@@ -37,7 +37,7 @@ struct GameHistory: View {
                 ScrollView {
                     LazyVStack(spacing: 14) {
                         ForEach(session.book.games) { game in
-                            Button { session.open(game) } label: {
+                            Button(action: withHaptic { session.open(game) }) {
                                 GameCard(game: game, active: session.book.activeID == game.id)
                             }
                             .accessibilityHint("Review scores and rounds")
@@ -46,7 +46,7 @@ struct GameHistory: View {
                 }
                 .scrollIndicators(.hidden)
             }
-            Button("New Game", systemImage: "plus", action: session.setup)
+            Button("New Game", systemImage: "plus", action: withHaptic(session.setup))
                 .buttonStyle(ActionStyle(colors: .primary, height: 60))
         }
         .padding(.vertical, 12)
@@ -160,7 +160,7 @@ struct Setup: View {
                         .onSubmit { editingDuration = false }
                     Text("sec").foregroundStyle(.ink.opacity(0.76))
                     if editingDuration {
-                        Button("Done") { editingDuration = false }
+                        Button("Done", action: withHaptic { editingDuration = false })
                             .font(.headline).foregroundStyle(.seaGreen)
                             .frame(minHeight: 44)
                     }
@@ -189,7 +189,7 @@ struct StartGameControls: View {
                 Text("Starting a new game finishes your current game.")
                     .font(.footnote).foregroundStyle(.ink.opacity(0.76))
             }
-            Button("Start Game", systemImage: "play.fill", action: session.start)
+            Button("Start Game", systemImage: "play.fill", action: withHaptic(session.start))
                 .buttonStyle(ActionStyle(colors: .primary))
                 .disabled(session.enteredDuration == nil || session.names.values.contains {
                     $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -208,9 +208,9 @@ struct Results: View {
             VStack(alignment: .leading, spacing: 14) {
                 BackButton(title: "Game History", back: session.history)
                 if !tabletop { Standings(game: game, compact: false) }
-                Button("Round History", systemImage: "list.number", action: session.showRounds)
+                Button("Round History", systemImage: "list.number", action: withHaptic(session.showRounds))
                     .buttonStyle(ActionStyle())
-                Button("Continue Game", systemImage: "play.fill") { session.setActive(true) }
+                Button("Continue Game", systemImage: "play.fill", action: withHaptic { session.setActive(true) })
                     .buttonStyle(ActionStyle(colors: .primary))
                 if session.book.activeID != nil {
                     Text("Continuing finishes your current game.").font(.footnote).foregroundStyle(.ink.opacity(0.76))

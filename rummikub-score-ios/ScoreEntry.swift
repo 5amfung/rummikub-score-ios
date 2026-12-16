@@ -91,20 +91,20 @@ struct ScoreEntry: View {
     }
 
     private var saveButton: some View {
-        Button(saveTitle, systemImage: "checkmark", action: save)
+        Button(saveTitle, systemImage: "checkmark", action: withHaptic(save))
             .buttonStyle(ActionStyle(colors: .primary, height: 48))
             .disabled(draft.round == nil)
     }
 
     private var undoButtons: some View {
         HStack(spacing: 8) {
-            Button { draft.backspace() } label: {
+            Button(action: withHaptic { draft.backspace() }) {
                 Label("Backspace", systemImage: "delete.left")
                     .labelStyle(.iconOnly).font(.title3)
                     .frame(width: 56, height: 44).surface(radius: 12)
                     .contentShape(.rect)
             }
-            Button { draft.clear() } label: {
+            Button(action: withHaptic { draft.clear() }) {
                 Text("Clear").font(.subheadline.bold())
                     .frame(minWidth: 64, minHeight: 44).surface(radius: 12)
                     .contentShape(.rect)
@@ -120,9 +120,7 @@ struct ScoreEntry: View {
         let points = draft.scores[seat]
         let score = points == 0 ? "" : points.signedPoints
         let layout = tabletop ? AnyLayout(HStackLayout(spacing: 6)) : AnyLayout(VStackLayout(spacing: 2))
-        return Button {
-            draft.selected = seat
-        } label: {
+        return Button(action: withHaptic { draft.selected = seat }) {
             layout {
                 HStack(spacing: 5) {
                     if winner { Image(systemName: "crown.fill") }
@@ -156,13 +154,12 @@ struct ScoreEntry: View {
                 HStack(spacing: 8) {
                     if tabletop { player(seat).frame(width: 220) }
                     ForEach(Self.keyRows[seat], id: \.self) { value in
-                        Button(String(value)) { draft.add(value) }
+                        Button(String(value), action: withHaptic { draft.add(value) })
                             .buttonStyle(TileKeyStyle(shortcut: value > 13))
                     }
                 }
             }
         }
-        .sensoryFeedback(.selection, trigger: draft.scores[draft.selected])
     }
 }
 
@@ -205,7 +202,7 @@ struct RoundHistory: View {
                         ForEach(game.rounds.indices.reversed(), id: \.self) { index in
                             let round = game.rounds[index]
                             let scores = round.scores
-                            Button { session.edit(index, round: round) } label: {
+                            Button(action: withHaptic { session.edit(index, round: round) }) {
                                 VStack(alignment: .leading, spacing: 10) {
                                     HStack {
                                         Text("Round \(index + 1)").font(.headline)

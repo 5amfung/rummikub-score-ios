@@ -105,7 +105,7 @@ private struct Play: View {
                     Spacer()
                     Text("Round \(game.rounds.count + 1)").font(.headline)
                     Spacer()
-                    Button("End Game") { session.setActive(false) }
+                    Button("End Game", action: withHaptic { session.setActive(false) })
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.urgent).frame(minHeight: 44)
                 }
@@ -117,8 +117,8 @@ private struct Play: View {
                 }
                 let actionHeight: CGFloat = compact ? 46 : 56
                 HStack(spacing: 10) {
-                    Button("End Round", systemImage: "checkmark.circle") { session.scoreRound() }
-                    Button("Round History", systemImage: "list.number", action: session.showRounds)
+                    Button("End Round", systemImage: "checkmark.circle", action: withHaptic { session.scoreRound() })
+                    Button("Round History", systemImage: "list.number", action: withHaptic(session.showRounds))
                 }
                 .buttonStyle(ActionStyle(height: actionHeight))
             }
@@ -232,7 +232,7 @@ private struct TabletopTimer: View {
 
     private func button(_ title: String, icon: String, size: CGFloat, colors: TileColors,
                         action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        Button(action: withHaptic(action)) {
             VStack(spacing: size * 0.3) {
                 Image(systemName: icon)
                     .font(.system(size: size * 2, weight: .bold))
@@ -258,11 +258,10 @@ private struct TimerControls: View {
         let height: CGFloat = compact ? 46 : 96
         let font: Font = compact ? .headline : .title2.bold()
         HStack(spacing: 10) {
-            Button(clock.action, systemImage: clock.running ? "pause.fill" : "play.fill") {
-                session.clock.toggle()
-            }
+            Button(clock.action, systemImage: clock.running ? "pause.fill" : "play.fill",
+                   action: withHaptic { session.clock.toggle() })
             .buttonStyle(ActionStyle(colors: .primary, height: height, font: font))
-            Button("Reset", systemImage: "arrow.counterclockwise") { session.clock.reset() }
+            Button("Reset", systemImage: "arrow.counterclockwise", action: withHaptic { session.clock.reset() })
                 .buttonStyle(ActionStyle(colors: .reset, height: height, font: font))
         }
     }
