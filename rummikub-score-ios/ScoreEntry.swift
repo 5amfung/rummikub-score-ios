@@ -185,13 +185,14 @@ private struct TileKeyStyle: ButtonStyle {
 struct RoundHistory: View {
     let game: Game
     let session: Session
+    let tabletop: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 BackButton(title: session.active ? "Play" : "Standings", back: session.backToGame)
                 Spacer()
-                Text("Round History").font(.title2.bold())
+                Text("Round History").font(tabletop ? .title.bold() : .title2.bold())
             }
             if game.rounds.isEmpty {
                 ContentUnavailableView("No rounds yet", systemImage: "list.number",
@@ -204,25 +205,10 @@ struct RoundHistory: View {
                             let scores = round.scores
                             Button(action: withHaptic { session.edit(index, round: round) }) {
                                 VStack(alignment: .leading, spacing: 10) {
-                                    HStack {
-                                        Text("Round \(index + 1)").font(.headline)
-                                        Spacer()
-                                        Label("Edit", systemImage: "pencil").foregroundStyle(.seaGreen)
-                                    }
-                                    HStack(spacing: 8) {
-                                        ForEach(Seat.allCases, id: \.self) { seat in
-                                            VStack {
-                                                Text(game.names[seat]).font(.subheadline)
-                                                Text(scores[seat].signedPoints)
-                                                    .foregroundStyle(seat.colors.ink)
-                                                    .font(.title3.bold().monospacedDigit())
-                                            }
-                                            .lineLimit(1).minimumScaleFactor(0.6)
-                                            .frame(maxWidth: .infinity)
-                                        }
-                                    }
+                                    Text("Round \(index + 1)").font(tabletop ? .title2.bold() : .title3.bold())
+                                    HistoryScores(names: game.names, scores: scores, tabletop: tabletop)
                                 }
-                                .padding(14).surface()
+                                .padding(14).surface().contentShape(.rect)
                             }
                             .accessibilityLabel("Round \(index + 1), won by \(game.names[round.winner])")
                             .accessibilityValue(Seat.allCases.map { "\(game.names[$0]) \(scores[$0].signedPoints)" }.joined(separator: ", "))

@@ -3,6 +3,12 @@ import SwiftUI
 struct GameHistory: View {
     let session: Session
     let tabletop: Bool
+    @State private var overflow = Overflow()
+
+    private struct Overflow: Equatable {
+        var top = false
+        var bottom = false
+    }
 
     var body: some View {
         VStack(spacing: 12) {
@@ -38,16 +44,37 @@ struct GameHistory: View {
                     LazyVStack(spacing: 14) {
                         ForEach(session.book.games) { game in
                             Button(action: withHaptic { session.open(game) }) {
-                                GameCard(game: game, active: session.book.activeID == game.id)
+                                GameCard(game: game, active: session.book.activeID == game.id, tabletop: tabletop)
                             }
                             .accessibilityHint("Review scores and rounds")
                         }
                     }
+                    .padding(.vertical, 4)
                 }
                 .scrollIndicators(.hidden)
+                .onScrollGeometryChange(for: Overflow.self) { geometry in
+                    Overflow(top: geometry.visibleRect.minY > 0.5,
+                             bottom: geometry.visibleRect.maxY < geometry.contentSize.height - 0.5)
+                } action: { _, value in
+                    overflow = value
+                }
+                .mask {
+                    VStack(spacing: 0) {
+                        if overflow.top {
+                            LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
+                                .frame(height: 32)
+                        }
+                        Color.black
+                        if overflow.bottom {
+                            LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
+                                .frame(height: 32)
+                        }
+                    }
+                }
             }
             Button("New Game", systemImage: "plus", action: withHaptic(session.setup))
-                .buttonStyle(ActionStyle(colors: .primary, height: 60))
+                .buttonStyle(ActionStyle(colors: .primary, height: tabletop ? 80 : 68,
+                                         font: tabletop ? .title.bold() : .title2.bold()))
         }
         .padding(.vertical, 12)
         .padding(.horizontal, 20)
@@ -68,32 +95,23 @@ struct GameHistory: View {
 private struct GameCard: View {
     let game: Game
     let active: Bool
+    let tabletop: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
                 Text(active ? "In progress" : "Finished")
-                    .font(.subheadline.bold())
+                    .bold()
                     .foregroundStyle(active ? Color.seaGreen : Color.ink)
                 Text(game.rounds.count == 1 ? "1 round" : "\(game.rounds.count) rounds")
-                    .font(.subheadline).foregroundStyle(.ink.opacity(0.76))
+                    .foregroundStyle(.ink.opacity(0.76))
                 Spacer()
                 Image(systemName: "chevron.right").foregroundStyle(.ink.opacity(0.76))
             }
-            let totals = game.totals
-            HStack(spacing: 6) {
-                ForEach(Seat.allCases, id: \.self) { seat in
-                    VStack(spacing: 4) {
-                        Text(game.names[seat]).font(.subheadline.weight(.medium))
-                        Text(totals[seat].signedPoints).font(.title3.bold().monospacedDigit())
-                            .foregroundStyle(seat.colors.ink)
-                    }
-                    .lineLimit(1).minimumScaleFactor(0.65)
-                    .frame(maxWidth: .infinity)
-                }
-            }
+            .font(tabletop ? .title3 : .body)
+            HistoryScores(names: game.names, scores: game.totals, tabletop: tabletop)
             Text(game.created.formatted(date: .abbreviated, time: .shortened))
-                .font(.caption).foregroundStyle(.ink.opacity(0.76))
+                .font(tabletop ? .body : .subheadline).foregroundStyle(.ink.opacity(0.76))
         }
         .padding(16)
         .surface(active ? .white.mix(with: .seaGreen, by: 0.06) : .white)
@@ -107,6 +125,27 @@ private struct GameCard: View {
         let scores = Seat.allCases.map { "\(game.names[$0]) \(totals[$0].signedPoints)" }
         let rounds = game.rounds.count == 1 ? "1 round" : "\(game.rounds.count) rounds"
         return ([rounds] + scores).joined(separator: ", ")
+    }
+}
+
+struct HistoryScores: View {
+    let names: Four<String>
+    let scores: Four<Int>
+    let tabletop: Bool
+
+    var body: some View {
+        HStack(spacing: 6) {
+            ForEach(Seat.allCases, id: \.self) { seat in
+                VStack(spacing: 4) {
+                    Text(names[seat]).font(tabletop ? .title2.bold() : .headline)
+                    Text(scores[seat].signedPoints)
+                        .font((tabletop ? Font.title : .title2).bold().monospacedDigit())
+                        .foregroundStyle(seat.colors.ink)
+                }
+                .lineLimit(1).minimumScaleFactor(0.6)
+                .frame(maxWidth: .infinity)
+            }
+        }
     }
 }
 
