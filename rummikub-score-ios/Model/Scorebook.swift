@@ -19,7 +19,9 @@ import Observation
     init(file: URL) throws {
         self.file = file
         do {
-            archive = try JSONDecoder().decode(Archive.self, from: Data(contentsOf: file))
+            let saved = try JSONDecoder().decode(Archive.self, from: Data(contentsOf: file))
+            guard saved.seconds >= 30 else { throw InvalidInput.invalidDuration }
+            archive = saved
         } catch CocoaError.fileReadNoSuchFile {
             archive = Archive()
         }

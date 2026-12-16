@@ -34,23 +34,15 @@ import Testing
     #expect(clock.running)
 }
 
-@Test func cancelAndCommitRound() throws {
-    var turn = Turn()
+@Test func deadlineRecoversAfterSlowFrame() {
     let start = ContinuousClock.now
-    turn.clock.toggle(at: start)
-    turn.endRound(at: start + .seconds(21))
-    turn.draft?.chooseWinner(.first)
-    turn.draft?.add(13)
-    turn.resumeRound()
-    #expect(turn.draft == nil)
-    #expect(turn.clock.action == "Resume")
-    #expect(turn.clock.seconds == 39)
-    turn.clock.toggle(at: start + .seconds(30))
-    turn.endRound(at: start + .seconds(80))
-    turn.resumeRound()
-    #expect(turn.clock.seconds == 0)
-    turn.endRound()
-    turn.didSaveRound()
-    #expect(turn.clock.seconds == 60)
-    #expect(!turn.clock.running)
+    var clock = TurnClock(seconds: 30)
+    clock.toggle(at: start)
+    #expect(clock.nextTick == start + .seconds(1))
+    #expect(clock.tick(at: start + .milliseconds(16_150)) == .warning)
+    #expect(clock.seconds == 14)
+    #expect(clock.nextTick == start + .seconds(17))
+    #expect(clock.tick(at: start + .seconds(17)) == nil)
+    #expect(clock.tick(at: start + .seconds(31)) == .buzzer)
+    #expect(clock.nextTick == nil)
 }

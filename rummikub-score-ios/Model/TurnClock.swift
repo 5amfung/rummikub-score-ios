@@ -1,9 +1,9 @@
-struct TurnClock {
+struct TurnClock: Equatable {
     enum Cue: Equatable {
         case warning, say(Int), buzzer
     }
 
-    private enum Phase {
+    private enum Phase: Equatable {
         case ready, running(until: ContinuousClock.Instant), paused(Duration), expired
     }
 
@@ -21,6 +21,15 @@ struct TurnClock {
         case .ready, .expired: "Start"
         case .running: "Pause"
         case .paused: "Resume"
+        }
+    }
+
+    var status: String {
+        switch phase {
+        case .ready: "Ready"
+        case .running: "Playing"
+        case .paused: "Paused"
+        case .expired: "Time’s up"
         }
     }
 
@@ -61,33 +70,14 @@ struct TurnClock {
         let remaining = max(.zero, deadline - now).components
         let next = Int(remaining.seconds) + (remaining.attoseconds > 0 ? 1 : 0)
         guard next != seconds else { return nil }
+        let crossedWarning = seconds > 15 && next <= 15
         seconds = next
         switch next {
-        case 15: return .warning
         case 1...5: return .say(next)
         case 0:
             phase = .expired
             return .buzzer
-        default: return nil
+        default: return crossedWarning ? .warning : nil
         }
-    }
-}
-
-struct Turn {
-    var clock = TurnClock()
-    var draft: Draft?
-
-    mutating func endRound(at now: ContinuousClock.Instant = .now) {
-        clock.pause(at: now)
-        draft = Draft()
-    }
-
-    mutating func resumeRound() {
-        draft = nil
-    }
-
-    mutating func didSaveRound() {
-        draft = nil
-        clock.reset()
     }
 }

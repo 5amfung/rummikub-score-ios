@@ -123,3 +123,75 @@ private func withStore(_ verify: (Scorebook, URL) throws -> Void) throws {
         #expect(try Scorebook(file: file).seconds == 91)
     }
 }
+
+@Test func cancelAndCommitRound() throws {
+    try withStore { book, file in
+        let session = Session(book: book)
+        session.names = names
+        session.start()
+        let start = ContinuousClock.now
+        session.clock.toggle(at: start)
+        session.scoreRound(at: start + .seconds(21))
+        session.draft.chooseWinner(.first)
+        session.draft.add(13)
+        session.clock.reset()
+        session.cancelEntry()
+        #expect(session.screen == .play)
+        #expect(session.draft.winner == nil)
+        #expect(session.clock.action == "Resume")
+        #expect(session.clock.seconds == 39)
+        #expect(session.game?.rounds.isEmpty == true)
+        session.clock.toggle(at: start + .seconds(30))
+        session.scoreRound(at: start + .seconds(80))
+        session.cancelEntry()
+        #expect(session.clock.seconds == 0)
+        session.scoreRound()
+        session.draft = Draft(editing: try round())
+        session.saveEntry()
+        #expect(session.clock.seconds == 60)
+        #expect(!session.clock.running)
+        #expect(session.screen == .play)
+        session.setActive(false)
+        #expect(session.screen == .standings)
+        session.showRounds()
+        session.edit(0, round: try #require(session.game?.rounds.first))
+        session.draft.select(.first)
+        session.draft.add(100)
+        session.saveEntry()
+        #expect(session.screen == .rounds)
+        session.backToGame()
+        #expect(session.game?.totals.values == [-110, -20, -30, 160])
+        let reopened = Session(book: try Scorebook(file: file))
+        #expect(reopened.screen == .history)
+        reopened.open(try #require(reopened.book.games.first))
+        #expect(reopened.screen == .standings)
+        reopened.setActive(true)
+        #expect(reopened.screen == .play)
+        reopened.scoreRound()
+        reopened.draft = Draft(editing: try round())
+        reopened.saveEntry()
+        reopened.setActive(false)
+        #expect(reopened.game?.totals.values == [-120, -40, -60, 220])
+    }
+}
+
+@Test func saveFailureLeavesDraftAvailableToRetry() throws {
+    try withStore { book, file in
+        let session = Session(book: book)
+        session.names = names
+        session.start()
+        session.scoreRound()
+        session.draft = Draft(editing: try round())
+        try FileManager.default.removeItem(at: file)
+        try FileManager.default.createDirectory(at: file, withIntermediateDirectories: true)
+        session.saveEntry()
+        #expect(session.error != nil)
+        #expect(session.game?.rounds.count == 0)
+        #expect(session.draft.round?.scores.values == [-10, -20, -30, 60])
+        try FileManager.default.removeItem(at: file)
+        session.saveEntry()
+        #expect(session.game?.rounds.count == 1)
+        #expect(session.screen == .play)
+        #expect(session.error == nil)
+    }
+}

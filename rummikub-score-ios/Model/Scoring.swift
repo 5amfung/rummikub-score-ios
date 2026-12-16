@@ -71,6 +71,8 @@ struct Draft {
         selected = Seat.allCases.first { $0 != seat && taps[$0].isEmpty } ?? (seat == .first ? .second : .first)
     }
 
+    mutating func reselectWinner() { winner = nil }
+
     mutating func select(_ seat: Seat) {
         if seat != winner { selected = seat }
     }
