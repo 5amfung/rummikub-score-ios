@@ -31,4 +31,4 @@ bash AppStore/preview.sh
 python3 AppStore/package.py /private/tmp/Tile-Score-en-US.zip
 ```
 
-Edit the headlines and video captions in `render.swift`. The original captures in `source` use a separate simulator bundle ID and fictional names. The video timing in `preview.sh` matches that recording. Keep source media out of the upload slots.
+Edit the headlines and video captions in `render.swift`. The third screenshot and the Game History scene share a headline. The original captures in `source` use a separate simulator bundle ID and fictional names. The preview switches from `round.mp4` to `game-history.mp4` at 13 seconds. Keep source media out of the upload slots.

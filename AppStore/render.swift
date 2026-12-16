@@ -188,12 +188,13 @@ for duo in [false, true] {
 }
 
 if let scratch = CommandLine.arguments.dropFirst().first {
+    let history = pages.first { $0.screen == "history" }!
     let captions = [
         ("Four players.", "One turn timer."),
         ("Tap each tile", "left on the rack."),
         ("Leave the", "winner blank."),
         ("Save the round.", "Totals update."),
-        ("Tap any round", "to correct it."),
+        (history.first, history.second),
         ("Leo wins", "by two points.")
     ]
     for (index, caption) in captions.enumerated() {
