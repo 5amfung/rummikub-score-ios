@@ -85,27 +85,29 @@ struct SeatBadge: View {
 }
 
 struct TileFan: View {
+    @State private var leftOffset = CGFloat.random(in: -18...18)
+    @State private var rightOffset = CGFloat.random(in: -18...18)
+
     var body: some View {
-        ZStack {
-            ForEach(Seat.allCases, id: \.self) { seat in
-                let position = Double(seat.rawValue) - 1.5
-                VStack(spacing: 6) {
-                    Text("\(seat.rawValue + 1)")
-                        .font(.system(size: 48, weight: .heavy, design: .rounded))
-                        .foregroundStyle(seat.colors.ink)
-                    Circle().fill(seat.colors.fill).frame(width: 11, height: 11)
-                        .shadow(color: .white, radius: 1, y: 1)
-                }
-                .frame(width: 66, height: 94)
-                .surface(radius: 13)
-                .shadow(color: .tileEdge.opacity(0.22), radius: 0, y: 4)
-                .shadow(color: .tileEdge.opacity(0.16), radius: 6, x: -3, y: 9)
-                .rotationEffect(.degrees(position * 12))
-                .offset(x: position * 51, y: position * position * 7)
+        LinearGradient(colors: [Color(rgb: 0x14685F), Color(rgb: 0x05191E)],
+                       startPoint: .top, endPoint: .bottom)
+            .frame(width: 360, height: 240)
+            .overlay {
+                Image(.historyIcon)
+                    .resizable()
+                    .scaledToFit()
+                    .mask { Rectangle().padding(.horizontal, 8).blur(radius: 4) }
             }
-        }
-        .frame(width: 250, height: 150)
-        .accessibilityHidden(true)
+            .mask {
+                ZStack {
+                    Ellipse().frame(width: 220, height: 156)
+                    Circle().frame(width: 132).offset(x: -65, y: leftOffset)
+                    Circle().frame(width: 124).offset(x: 67, y: rightOffset)
+                }
+                .blur(radius: 21)
+            }
+            .frame(width: 300, height: 198)
+            .accessibilityHidden(true)
     }
 }
 
