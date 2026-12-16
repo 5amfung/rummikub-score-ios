@@ -8,8 +8,8 @@ Tile Score stores the four names you enter, the game's date and time, the turn l
 
 ## How long the information stays
 
-Games stay in the app's storage on your iPhone after you end them. If you choose to back up damaged history, that copy also stays in the app's storage. Tile Score has no online account or server copy of your history.
+Games stay in the app's storage on your device after you end them. If you choose to back up damaged history, that copy also stays in the app's storage. Tile Score has no online account or server copy of your history.
 
 ## Removing your information
 
-Deleting Tile Score and its data from your iPhone removes the local game files, including any damaged-history copies. Offloading the app keeps its data. Device backups may contain earlier copies, depending on your backup settings. You can manage those backups separately in your device or computer settings.
+Deleting Tile Score and its data from your device removes the local game files, including any damaged-history copies. Offloading the app keeps its data. Device backups may contain earlier copies, depending on your backup settings. You can manage those backups separately in your device or computer settings.

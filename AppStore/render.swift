@@ -256,11 +256,18 @@ func drawDuo(_ capture: NSImage, in frame: CGRect) {
     context.restoreGState()
 }
 
-for duo in [false, true] {
-    let device = duo ? "iPhone-Duo" : "iPhone"
+let devices: [(folder: String, width: Int, height: Int)] = [
+    ("iPhone", 1320, 2868),
+    ("iPhone-Duo", 2007, 2853),
+    ("iPad", 2064, 2752)
+]
+for (device, width, height) in devices {
+    let phone = device == "iPhone"
+    let duo = device == "iPhone-Duo"
+    try FileManager.default.createDirectory(atPath: "en-US/\(device)", withIntermediateDirectories: true)
     for (i, page) in pages.enumerated() {
         let capture = NSImage(contentsOfFile: "source/\(device)/\(page.screen).png")!
-        try render("en-US/\(device)/0\(i+1)-\(page.screen).png", duo ? 2007 : 1320, duo ? 2853 : 2868) { rect in
+        try render("en-US/\(device)/0\(i+1)-\(page.screen).png", width, height) { rect in
             let mid = rect.midX
             let top = rect.height
             let primary = i == 0 ? cream : ink
@@ -280,7 +287,7 @@ for duo in [false, true] {
             NSGraphicsContext.restoreGraphicsState()
             center(brand, mark.maxX + 24 + brand.size().width/2, mark.midY)
             let maxWidth = max(label(page.first, 100, primary).size().width, label(page.second, 100, primary).size().width)
-            let size = min(duo ? 167 : 157, 100 * (rect.width - (duo ? 300 : 128)) / maxWidth)
+            let size = min(phone ? 157 : 167, 100 * (rect.width - (phone ? 128 : 300)) / maxWidth)
             center(label(page.first, size, primary), mid, top-323)
             center(label(page.second, size, page.accent), mid, top-481)
             let h: CGFloat = top - 755
@@ -294,7 +301,8 @@ for duo in [false, true] {
                 drawDuo(capture, in: screen.insetBy(dx: -22, dy: -22))
                 return
             }
-            let radius: CGFloat = 116
+            let radius: CGFloat = phone ? 116 : 30
+            let bezel: CGFloat = phone ? 22 : 36
             NSGraphicsContext.saveGraphicsState()
             let shadow = NSShadow()
             shadow.shadowColor = color(0x04252E, 0.35)
@@ -302,7 +310,7 @@ for duo in [false, true] {
             shadow.shadowOffset = CGSize(width: 0, height: -26)
             shadow.set()
             color(0x10232D).setFill()
-            rounded(screen.insetBy(dx: -22, dy: -22), radius+22).fill()
+            rounded(screen.insetBy(dx: -bezel, dy: -bezel), radius+bezel).fill()
             NSGraphicsContext.restoreGraphicsState()
             rounded(screen, radius).addClip()
             capture.draw(in: screen)

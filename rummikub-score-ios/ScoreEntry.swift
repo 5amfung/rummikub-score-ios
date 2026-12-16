@@ -4,14 +4,19 @@ struct ScoreEntry: View {
     let names: Four<String>
     @Binding var draft: Draft
     let number: Int
-    let tabletop: Bool
+    let split: TableSplit?
     let correcting: Bool
     let cancel: () -> Void
     let save: () -> Void
 
     private var cancelTitle: String { correcting ? "Cancel" : "Resume Round" }
     private var saveTitle: String { correcting ? "Save Changes" : "Save Round" }
-    private var keyHeight: CGFloat { tabletop ? 62 : 70 }
+    private var tabletop: Bool { split != nil }
+    private var keyHeight: CGFloat {
+        guard let split else { return 70 }
+        guard !split.hasHinge else { return 62 }
+        return max(62, (split.lowerHeight - 116) / 5)
+    }
 
     private static let keyRows = Four(
         [1, 2, 3, 10],

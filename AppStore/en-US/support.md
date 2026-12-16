@@ -8,6 +8,8 @@ Choose **New Game** in **Game History**. Enter four names or nicknames. Keep the
 
 Tap **Start**. Tap **Pause** to take a break or **Reset** to give the next player a full turn. Switching away from the app pauses the clock. If the buzzer is sounding, tap **Reset** or **Start** to silence it.
 
+On iPad, the scores and timer sit above the controls. If the window is small, expand it to see the scores while you enter a round.
+
 On iPhone Duo, open the inner screen and turn it so the fold runs across the screen. Rest the controls on the table or open the phone flat.
 
 ## Score a round
@@ -33,4 +35,4 @@ Open **Game History** and choose the game. If it has finished, tap **Continue Ga
 
 ## If history won't open
 
-Tap **Try Again** first. If the app reports damaged history, **Back Up and Start Fresh** lets you keep a copy of the damaged file on this iPhone and start with an empty history. The backup stays in the app's local storage. This step does not restore old scores.
+Tap **Try Again** first. If the app reports damaged history, **Back Up and Start Fresh** lets you keep a copy of the damaged file on this device and start with an empty history. The backup stays in the app's local storage. This step does not restore old scores.

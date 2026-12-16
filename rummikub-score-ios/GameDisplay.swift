@@ -3,10 +3,19 @@ import SwiftUI
 struct TableSplit {
     let upperHeight: CGFloat
     let lowerHeight: CGFloat
+    let hasHinge: Bool
 
     init?(geometry: GeometryProxy, hinge: DeviceHinge.Status?) {
-        guard hinge == .fullyOpen || hinge == .partiallyOpen else { return nil }
         let size = geometry.size
+        hasHinge = hinge != nil
+        if hinge == nil {
+            guard UIDevice.current.userInterfaceIdiom == .pad,
+                  size.width >= 600, size.height >= 800 else { return nil }
+            lowerHeight = max(430, size.height / 2)
+            upperHeight = size.height - lowerHeight
+            return
+        }
+        guard hinge == .fullyOpen || hinge == .partiallyOpen else { return nil }
         let division = geometry.reservedRegions(kind: .division, options: .includeInactive).first
         if let fold = division?.frame {
             guard fold.width > fold.height else { return nil }

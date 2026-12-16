@@ -7,17 +7,20 @@ struct Table: View {
     private var tabletop: Bool { split != nil }
 
     var body: some View {
-        if let split {
+        if session.screen == .setup && split?.hasHinge != true {
+            Setup(session: session, tabletop: false)
+        } else if let split {
+            let tabletHistory = !split.hasHinge && session.game == nil
             VStack(spacing: 0) {
                 upright
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .padding(.horizontal, 20)
                     .padding(.vertical, 8)
-                    .frame(height: split.upperHeight)
-                Spacer(minLength: 0)
+                    .frame(height: tabletHistory ? 300 : split.upperHeight)
+                if split.hasHinge { Spacer(minLength: 0) }
                 controls
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .frame(height: split.lowerHeight)
+                    .frame(height: tabletHistory ? nil : split.lowerHeight)
             }
         } else {
             controls
@@ -49,12 +52,8 @@ struct Table: View {
         if let game = session.game {
             panel(game: game)
         } else if session.screen == .setup {
-            if tabletop {
-                StartGameControls(session: session, tabletop: true)
-                    .padding(20)
-            } else {
-                Setup(session: session, tabletop: false)
-            }
+            StartGameControls(session: session, tabletop: true)
+                .padding(20)
         } else {
             GameHistory(session: session, tabletop: tabletop)
         }
@@ -66,10 +65,10 @@ struct Table: View {
         case .play: Play(session: session, game: game, tabletop: tabletop)
         case .score:
             ScoreEntry(names: game.names, draft: $session.draft, number: game.rounds.count + 1,
-                       tabletop: tabletop, correcting: false, cancel: session.cancelEntry, save: session.saveEntry)
+                       split: split, correcting: false, cancel: session.cancelEntry, save: session.saveEntry)
         case .correct(let index):
             ScoreEntry(names: game.names, draft: $session.draft, number: index + 1,
-                       tabletop: tabletop, correcting: true, cancel: session.cancelEntry, save: session.saveEntry)
+                       split: split, correcting: true, cancel: session.cancelEntry, save: session.saveEntry)
         case .rounds: RoundHistory(game: game, session: session, tabletop: tabletop)
         case .standings: Results(session: session, game: game, tabletop: tabletop)
         default: EmptyView()
