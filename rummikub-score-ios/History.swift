@@ -243,52 +243,76 @@ struct Results: View {
     let tabletop: Bool
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                BackButton(title: "Game History", back: session.history)
-                if !tabletop { Standings(game: game, compact: false) }
-                Button("Round History", systemImage: "list.number", action: withHaptic(session.showRounds))
-                    .buttonStyle(ActionStyle())
-                Button("Continue Game", systemImage: "play.fill", action: withHaptic { session.setActive(true) })
-                    .buttonStyle(ActionStyle(colors: .primary))
-                if session.book.activeID != nil {
-                    Text("Continuing finishes your current game.").font(.footnote).foregroundStyle(.ink.opacity(0.76))
+        if tabletop {
+            actions
+                .padding(.horizontal, 18)
+                .padding(.vertical, 12)
+        } else {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    BackButton(title: "Game History", back: session.history)
+                    Standings(game: game, tabletop: false)
+                    actions
                 }
+                .padding(20).frame(maxWidth: 580)
+                .frame(maxWidth: .infinity)
             }
-            .padding(20).frame(maxWidth: 580)
-            .frame(maxWidth: .infinity)
         }
+    }
+
+    private var actions: some View {
+        let font: Font = tabletop ? .largeTitle.bold() : .title2.bold()
+        return VStack(spacing: 14) {
+            if tabletop {
+                Button("Game History", systemImage: "chevron.left", action: withHaptic(session.history))
+            }
+            Button("Round History", systemImage: "list.number", action: withHaptic(session.showRounds))
+            Button("Continue Game", systemImage: "play.fill", action: withHaptic { session.setActive(true) })
+                .buttonStyle(ActionStyle(colors: .primary, font: font, fillHeight: tabletop))
+            if session.book.activeID != nil {
+                Text("Continuing finishes your current game.")
+                    .font(tabletop ? .title3 : .body).foregroundStyle(.ink.opacity(0.76))
+            }
+        }
+        .buttonStyle(ActionStyle(font: font, fillHeight: tabletop))
     }
 }
 
 struct Standings: View {
     let game: Game
-    let compact: Bool
+    let tabletop: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: compact ? 6 : 14) {
-            Text("Final Standings").font(.largeTitle.bold())
-            Text(game.created.formatted(date: .abbreviated, time: .shortened))
-                .foregroundStyle(.ink.opacity(0.76))
+        let header = tabletop ? AnyLayout(HStackLayout()) : AnyLayout(VStackLayout(alignment: .leading))
+        VStack(alignment: .leading, spacing: tabletop ? 8 : 14) {
+            header {
+                Text("Final Standings").font(.largeTitle.bold())
+                if tabletop { Spacer() }
+                Text(game.created.formatted(date: .abbreviated, time: .shortened))
+                    .font(tabletop ? .title3 : .body)
+                    .foregroundStyle(.ink.opacity(0.76))
+            }
+            .lineLimit(1).minimumScaleFactor(0.65)
             ForEach(game.standings, id: \.seat) { standing in
-                HStack(spacing: 12) {
-                    SeatBadge(seat: standing.seat)
-                    Text(game.names[standing.seat]).font(.headline)
+                HStack(spacing: tabletop ? 14 : 8) {
+                    SeatBadge(seat: standing.seat, large: tabletop)
+                    Text(game.names[standing.seat]).font(tabletop ? .title.bold() : .title2.bold())
                         .lineLimit(1).minimumScaleFactor(0.5)
-                    Spacer()
+                    Spacer(minLength: 0)
                     if let medal = standing.medal {
                         Label(String(describing: medal).capitalized, systemImage: "medal.fill")
-                            .font(.subheadline.bold())
+                            .font(tabletop ? .title2.bold() : .headline)
                             .fixedSize()
                             .foregroundStyle(medal.color)
                             .accessibilityLabel("\(String(describing: medal)) medal")
                     }
                     Text(standing.total.signedPoints)
-                        .font(.title.bold().monospacedDigit())
+                        .font(.system(size: tabletop ? 42 : 32, weight: .bold, design: .rounded).monospacedDigit())
                         .foregroundStyle(standing.seat.colors.ink)
                         .lineLimit(1).minimumScaleFactor(0.6)
                 }
-                .padding(compact ? 8 : 16)
+                .padding(.horizontal, tabletop ? 14 : 12)
+                .frame(minHeight: tabletop ? 64 : 76, maxHeight: tabletop ? .infinity : nil)
                 .surface()
                 .accessibilityElement(children: .combine)
             }

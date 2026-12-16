@@ -52,8 +52,9 @@ func withHaptic(_ action: @escaping () -> Void) -> () -> Void {
 struct ActionStyle: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
     var colors: TileColors = .standard
-    var height: CGFloat = 54
-    var font: Font = .headline
+    var height: CGFloat = 64
+    var font: Font = .title2.bold()
+    var fillHeight = false
 
     func makeBody(configuration: Configuration) -> some View {
         let palette = enabled ? colors : .disabled
@@ -61,8 +62,9 @@ struct ActionStyle: ButtonStyle {
             .font(font)
             .lineLimit(1).minimumScaleFactor(0.7)
             .foregroundStyle(palette.ink)
-            .frame(maxWidth: .infinity, minHeight: height)
+            .frame(maxWidth: .infinity, minHeight: height, maxHeight: fillHeight ? .infinity : nil)
             .surface(palette.fill, radius: 17)
+            .contentShape(.rect)
             .opacity(configuration.isPressed ? 0.7 : 1)
             .scaleEffect(configuration.isPressed ? 0.975 : 1)
     }
@@ -70,11 +72,12 @@ struct ActionStyle: ButtonStyle {
 
 struct SeatBadge: View {
     let seat: Seat
+    var large = false
 
     var body: some View {
         Text("\(seat.rawValue + 1)")
-            .font(.headline.bold())
-            .frame(width: 32, height: 38)
+            .font(large ? .title.bold() : .title3.bold())
+            .frame(width: large ? 46 : 36, height: large ? 52 : 42)
             .foregroundStyle(seat.colors.ink)
             .background(seat.colors.fill, in: .rect(cornerRadius: 8))
             .accessibilityHidden(true)

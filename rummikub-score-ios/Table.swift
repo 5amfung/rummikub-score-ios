@@ -29,11 +29,11 @@ struct Table: View {
             if session.active {
                 Scoreboard(game: game, clock: session.clock)
             } else {
-                ScrollView {
-                    Standings(game: game, compact: true)
+                let standings = Standings(game: game, tabletop: true)
+                ViewThatFits(in: .vertical) {
+                    standings
+                    ScrollView { standings }
                 }
-                .defaultScrollAnchor(.center, for: .alignment)
-                .scrollBounceBehavior(.basedOnSize)
             }
         } else if session.screen == .setup {
             Setup(session: session, tabletop: true)
