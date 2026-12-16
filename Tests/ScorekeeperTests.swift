@@ -1,0 +1,125 @@
+import Foundation
+import Testing
+@testable import Scorekeeper
+
+private let names = Four("Ana", "Bo", "Cy", "Dee")
+
+private func round(wonBy winner: Seat = .fourth, penalties: [Int] = [10, 20, 30]) throws -> Round {
+    var draft = Draft()
+    draft.chooseWinner(winner)
+    for (seat, value) in zip(Seat.allCases.filter { $0 != winner }, penalties) {
+        draft.select(seat)
+        draft.add(value)
+    }
+    return try #require(draft.round)
+}
+
+@Test func tileStacksAndWinner() throws {
+    var draft = Draft()
+    draft.chooseWinner(.fourth)
+    draft.select(.first)
+    draft.add(1)
+    draft.add(2)
+    #expect(draft.scores[.first] == -3)
+    draft.select(.second)
+    draft.add(100)
+    draft.add(100)
+    draft.backspace()
+    #expect(draft.scores.values == [-3, -100, 0, 103])
+    #expect(draft.round == nil)
+    draft.clear()
+    draft.add(8)
+    draft.add(100)
+    draft.backspace()
+    draft.select(.third)
+    draft.add(30)
+    #expect(draft.round?.scores.values == [-3, -8, -30, 41])
+    draft.chooseWinner(.third)
+    #expect(draft.round == nil)
+    draft.select(.fourth)
+    draft.add(20)
+    #expect(draft.round?.scores.values == [-3, -8, 31, -20])
+    #expect(try round().scores.values == [-10, -20, -30, 60])
+}
+
+private func withStore(_ verify: (Scorebook, URL) throws -> Void) throws {
+    let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let url = directory.appending(path: "games.json")
+    try verify(Scorebook(file: url), url)
+}
+
+@Test func resumeAndCorrectBeyondTwentyRounds() throws {
+    try withStore { book, file in
+        try book.start(names)
+        let first = try #require(book.activeID)
+        for _ in 1...20 { try book.save(round(), game: first) }
+        var correction = Draft(editing: book.games[0].rounds[1])
+        correction.select(.first)
+        correction.clear()
+        correction.add(100)
+        try book.save(#require(correction.round), game: first, replacing: 1)
+        #expect(book.games[0].rounds.count == 20)
+        #expect(book.games[0].totals.values == [-290, -400, -600, 1290])
+        try book.start(Four("E", "F", "G", "H"))
+        let restored = try Scorebook(file: file)
+        #expect(restored.games.count == 2)
+        #expect(restored.activeID == restored.games[0].id)
+        #expect(restored.games[0].totals.values == [0, 0, 0, 0])
+        #expect(restored.games[1].names.values == names.values)
+        #expect(restored.games[1].rounds[1].scores.values == [-100, -20, -30, 150])
+        try restored.activate(first)
+        try restored.save(round(wonBy: .first), game: first)
+        try restored.activate(nil)
+        let finished = try Scorebook(file: file)
+        #expect(finished.activeID == nil)
+        let game = try #require(finished.games.first { $0.id == first })
+        #expect(game.rounds.count == 21)
+        #expect(game.totals.values == [-230, -410, -620, 1260])
+        #expect(game.standings.first?.seat == .fourth)
+    }
+}
+
+@Test func positiveMedalsUseDistinctTotals() throws {
+    try withStore { book, _ in
+        try book.start(names)
+        let id = try #require(book.activeID)
+        #expect(book.games[0].standings.allSatisfy { $0.medal == nil })
+        for seat in [Seat.first, .second] {
+            try book.save(round(wonBy: seat, penalties: [10, 10, 35]), game: id)
+        }
+        try book.save(round(wonBy: .third, penalties: [10, 10, 35]), game: id)
+        #expect(book.games[0].standings.map(\.medal) == [.gold, .gold, .gold, nil])
+        try book.save(round(wonBy: .third, penalties: [5, 5, 10]), game: id, replacing: 2)
+        #expect(book.games[0].standings.map(\.medal) == [.gold, .gold, nil, nil])
+        try book.save(round(wonBy: .third, penalties: [5, 5, 20]), game: id, replacing: 2)
+        #expect(book.games[0].totals.values == [40, 40, 10, -90])
+        #expect(book.games[0].standings.map(\.medal) == [.gold, .gold, .silver, nil])
+        try book.save(round(wonBy: .third, penalties: [1, 9, 20]), game: id, replacing: 2)
+        #expect(book.games[0].standings.map(\.medal) == [.gold, .silver, .bronze, nil])
+    }
+}
+
+@Test func failureKeepsLastSavedGameAndProtectsUnreadableData() throws {
+    try withStore { book, file in
+        #expect(throws: Scorebook.InvalidInput.self) { try book.start(Four(" ", "B", "C", "D")) }
+        try book.start(names)
+        let id = book.activeID
+        try FileManager.default.removeItem(at: file)
+        try FileManager.default.createDirectory(at: file, withIntermediateDirectories: true)
+        #expect(throws: (any Error).self) { try book.activate(nil) }
+        #expect(book.activeID == id)
+        try FileManager.default.removeItem(at: file)
+        try Data("broken".utf8).write(to: file)
+        #expect(throws: DecodingError.self) { try Scorebook(file: file) }
+    }
+}
+
+@Test func customDurationSurvivesRelaunch() throws {
+    try withStore { book, file in
+        #expect(book.seconds == 60)
+        #expect(throws: Scorebook.InvalidInput.self) { try book.configure(seconds: 29) }
+        try book.configure(seconds: 91)
+        #expect(try Scorebook(file: file).seconds == 91)
+    }
+}
