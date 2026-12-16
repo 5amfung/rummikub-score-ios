@@ -62,29 +62,23 @@ struct Table: View {
     }
 
     @ViewBuilder private func panel(game: Game) -> some View {
-        if session.screen == .play {
-            Play(session: session, game: game, tabletop: tabletop)
-        } else {
-            VStack(spacing: 0) {
-                if tabletop && session.active {
-                    TimerControls(session: session, compact: true)
-                        .padding(.horizontal, 16).padding(.top, 4)
-                }
-                details(game: game)
-            }
-        }
-    }
-
-    @ViewBuilder private func details(game: Game) -> some View {
         @Bindable var session = session
         switch session.screen {
+        case .play: Play(session: session, game: game, tabletop: tabletop)
         case .score:
             ScoreEntry(names: game.names, draft: $session.draft, number: game.rounds.count + 1,
                        tabletop: tabletop, correcting: false, cancel: session.cancelEntry, save: session.saveEntry)
         case .correct(let index):
             ScoreEntry(names: game.names, draft: $session.draft, number: index + 1,
                        tabletop: tabletop, correcting: true, cancel: session.cancelEntry, save: session.saveEntry)
-        case .rounds: RoundHistory(game: game, session: session, tabletop: tabletop)
+        case .rounds:
+            VStack(spacing: 0) {
+                if tabletop && session.active {
+                    TimerControls(session: session, compact: true)
+                        .padding(.horizontal, 16).padding(.top, 4)
+                }
+                RoundHistory(game: game, session: session, tabletop: tabletop)
+            }
         case .standings: Results(session: session, game: game, tabletop: tabletop)
         default: EmptyView()
         }

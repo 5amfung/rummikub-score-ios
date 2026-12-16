@@ -11,6 +11,7 @@ struct ScoreEntry: View {
 
     private var cancelTitle: String { correcting ? "Cancel" : "Resume Round" }
     private var saveTitle: String { correcting ? "Save Changes" : "Save Round" }
+    private var keyHeight: CGFloat { tabletop ? 62 : 70 }
 
     private static let keyRows = Four(
         [1, 2, 3, 10],
@@ -21,14 +22,14 @@ struct ScoreEntry: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: tabletop ? 8 : 16) {
+            VStack(spacing: tabletop ? 8 : 12) {
                 HStack {
                     BackButton(title: cancelTitle, back: cancel)
                     Spacer()
-                    Text("Round \(number)").font(.headline)
+                    Text("Round \(number)").font(tabletop ? .title.bold() : .title2.bold())
                     if tabletop {
                         Spacer()
-                        saveButton.frame(maxWidth: 180)
+                        saveButton.frame(maxWidth: 220)
                     }
                 }
                 if !tabletop {
@@ -63,11 +64,11 @@ struct ScoreEntry: View {
                 Text(draft.scores[draft.selected].signedPoints)
                     .monospacedDigit().layoutPriority(1)
             }
-            .font(tabletop ? .headline : .title2.bold())
+            .font(.title2.bold())
             .foregroundStyle(draft.selected.colors.ink)
             if draft.canUndo {
                 Text(draft.selectedTiles.map(String.init).joined(separator: " + "))
-                    .font(.subheadline.monospacedDigit())
+                    .font(.body.monospacedDigit())
                     .truncationMode(.head)
                     .foregroundStyle(.ink.opacity(0.8))
             }
@@ -85,14 +86,17 @@ struct ScoreEntry: View {
                 Text("Enter penalties. Leave the winner blank.")
             }
         }
-        .font(.footnote)
+        .font(.body.weight(.medium))
         .foregroundStyle(.warning)
-        .lineLimit(1).minimumScaleFactor(0.75)
+        .multilineTextAlignment(.center)
+        .lineLimit(tabletop ? 2 : 1).minimumScaleFactor(0.75)
+        .frame(maxWidth: tabletop ? 260 : nil)
+        .layoutPriority(1)
     }
 
     private var saveButton: some View {
         Button(saveTitle, systemImage: "checkmark", action: withHaptic(save))
-            .buttonStyle(ActionStyle(colors: .primary, height: 48))
+            .buttonStyle(ActionStyle(colors: .primary, height: tabletop ? 56 : 64))
             .disabled(draft.round == nil)
     }
 
@@ -100,13 +104,13 @@ struct ScoreEntry: View {
         HStack(spacing: 8) {
             Button(action: withHaptic { draft.backspace() }) {
                 Label("Backspace", systemImage: "delete.left")
-                    .labelStyle(.iconOnly).font(.title3)
-                    .frame(width: 56, height: 44).surface(radius: 12)
+                    .labelStyle(.iconOnly).font(.title2.bold())
+                    .frame(width: 68, height: 54).surface(radius: 12)
                     .contentShape(.rect)
             }
             Button(action: withHaptic { draft.clear() }) {
-                Text("Clear").font(.subheadline.bold())
-                    .frame(minWidth: 64, minHeight: 44).surface(radius: 12)
+                Text("Clear").font(.title3.bold())
+                    .frame(minWidth: 80, minHeight: 54).surface(radius: 12)
                     .contentShape(.rect)
             }
         }
@@ -125,16 +129,18 @@ struct ScoreEntry: View {
                 HStack(spacing: 5) {
                     if winner { Image(systemName: "crown.fill") }
                     if selected { Image(systemName: "pencil") }
-                    Text(names[seat]).font(.headline)
+                    Text(names[seat])
                 }
+                .font(tabletop ? .title2.bold() : .title3.bold())
                 if tabletop { Spacer(minLength: 0) }
-                Text(score).font(.title3.bold().monospacedDigit()).layoutPriority(1)
+                Text(score).font(.title.bold().monospacedDigit()).layoutPriority(1)
             }
             .lineLimit(1).minimumScaleFactor(0.65)
             .padding(.horizontal, 12)
-            .frame(maxWidth: .infinity, minHeight: tabletop ? 54 : 68)
+            .frame(maxWidth: .infinity, minHeight: tabletop ? keyHeight : 80)
             .foregroundStyle(seat.colors.ink)
             .surface(selected ? seat.colors.fill : seat.colors.fill.mix(with: .white, by: 0.65), radius: 14)
+            .contentShape(.rect)
             .overlay {
                 if selected {
                     RoundedRectangle(cornerRadius: 14)
@@ -155,7 +161,7 @@ struct ScoreEntry: View {
                     if tabletop { player(seat).frame(width: 220) }
                     ForEach(Self.keyRows[seat], id: \.self) { value in
                         Button(String(value), action: withHaptic { draft.add(value) })
-                            .buttonStyle(TileKeyStyle(shortcut: value > 13))
+                            .buttonStyle(TileKeyStyle(shortcut: value > 13, height: keyHeight))
                     }
                 }
             }
@@ -165,14 +171,16 @@ struct ScoreEntry: View {
 
 private struct TileKeyStyle: ButtonStyle {
     let shortcut: Bool
+    let height: CGFloat
 
     func makeBody(configuration: Configuration) -> some View {
         let down = configuration.isPressed
         configuration.label
-            .font(.system(size: 25, weight: .heavy, design: .rounded))
+            .font(.system(size: 32, weight: .heavy, design: .rounded))
             .lineLimit(1).minimumScaleFactor(0.72)
             .foregroundStyle(.ink)
-            .frame(maxWidth: .infinity, minHeight: 54)
+            .frame(maxWidth: .infinity, minHeight: height)
+            .contentShape(.rect)
             .background {
                 RoundedRectangle(cornerRadius: 11)
                     .fill(shortcut ? Color.sunshine : .white)

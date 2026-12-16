@@ -116,9 +116,10 @@ struct BackButton: View {
     var body: some View {
         Button(action: withHaptic(back)) {
             Label(title, systemImage: "chevron.left")
-                .font(.headline)
+                .font(.title3.bold())
+                .lineLimit(1).minimumScaleFactor(0.75)
                 .foregroundStyle(.seaGreen)
-                .frame(minHeight: 44)
+                .frame(minHeight: 52)
                 .contentShape(.rect)
         }
     }
