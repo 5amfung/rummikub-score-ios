@@ -1,0 +1,9 @@
+Tile Score keeps score and times turns for four people playing a physical tile game. No login, network connection, purchase, or game pieces are needed to test it.
+
+1. Tap New Game. Enter Maya, Leo, Ivy, and Noah. Keep the 60-second duration and tap Start Game.
+2. Tap Start. The timer gives a warning at 15 seconds remaining, then beeps at five through one. Tap End Round at any time.
+3. Select Maya and tap 13. Select Ivy and tap 8. Select Noah and tap 4, 7, and 10. Leave Leo blank. Leo should receive 42 points.
+4. Tap Save Round. Open Round History and tap the round to edit it. Tap Cancel to leave the scores unchanged.
+5. Return to Play and tap End Game to see standings. Tap Continue Game to play another round.
+
+On iPhone Duo, open the inner display in portrait with the fold running horizontally. The upper half shows scores and the countdown. The lower half has the timer controls and score entry.
