@@ -1,5 +1,5 @@
 ts	phase	decision	why	evidence	result
-2026-12-16T18:59:48Z	scope	Make an English iPhone listing and a separate Duo set	The target supports iPhone and has a tabletop layout	rummikub-score-ios/GameDisplay.swift	Capture build succeeded
+2026-12-16T18:59:48Z	scope	Make an English iPhone listing and a separate Duo set	The target supports iPhone and has a tabletop layout	tile-score-ios/GameDisplay.swift	Capture build succeeded
 2026-12-16T19:03:20Z	capture	Play five rounds in an isolated simulator build	The same names and totals connect the screenshots and preview	AppStore/source/round.mp4	Leo wins 36 to 34
 2026-12-16T19:03:56Z	layout	Use native Duo captures in portrait	Only this orientation puts the controls below the fold	AppStore/source/iPhone-Duo/score.png	Verified the keypad and totals together
 2026-12-16T19:06:54Z	design	Move the decorative numbers in from the edge and check the set at thumbnail size	The first layout clipped a number	AppStore/overview.png	All ten compositions checked
