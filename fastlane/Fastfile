@@ -1,0 +1,63 @@
+require "tmpdir"
+require "fastlane_core/ipa_file_analyser"
+
+lane :release do
+  %w[ASC_KEY_ID ASC_ISSUER_ID ASC_PRIVATE_KEY IOS_DISTRIBUTION_CERTIFICATE_BASE64
+     IOS_DISTRIBUTION_CERTIFICATE_PASSWORD IOS_PROVISIONING_PROFILE_BASE64].each do |name|
+    raise "Missing Actions secret #{name}" if ENV[name].to_s.empty?
+  end
+
+  version = ENV.fetch("RELEASE_VERSION")
+  bundle_id = "co.sfng.tilescore"
+  notes = ENV.fetch("RELEASE_BODY").lines.filter_map do |line|
+    text = line.strip
+    next if text.empty? || text.start_with?("#", "**Full Changelog**")
+    text = text.gsub(/\[([0-9a-f]{7,40}|#\d+)\]\(https?:\/\/[^)]+\)/i, "")
+               .gsub(/\[([^\]]+)\]\(https?:\/\/[^)]+\)/, '\1')
+               .gsub(/\([, ]*\)|\*\*|`/, "").strip
+               .sub(/\A[*-] +/, "• ")
+    text unless text.empty?
+  end.join("\n")
+  raise "Expected 1 to 4000 characters of App Store release notes" unless (1..4000).cover?(notes.length)
+
+  submission = {}
+  encryption = ENV["IOS_USES_NON_EXEMPT_ENCRYPTION"].to_s
+  unless encryption.empty?
+    submission[:export_compliance_uses_encryption] = { "true" => true, "false" => false }.fetch(encryption)
+  end
+
+  api_key = app_store_connect_api_key(
+    key_id: ENV.delete("ASC_KEY_ID"), issuer_id: ENV.delete("ASC_ISSUER_ID"),
+    key_content: ENV.delete("ASC_PRIVATE_KEY"), in_house: false
+  )
+  latest = latest_testflight_build_number(api_key: api_key, app_identifier: bundle_id, initial_build_number: 0)
+  build = (Integer(latest) + 1).to_s
+  summary = ENV["GITHUB_STEP_SUMMARY"]
+  if summary
+    File.open(summary, "a") { |file| file.puts "## Tile Score v#{version} (#{build})", "Commit `#{ENV.fetch('GITHUB_SHA')}`" }
+  end
+
+  Dir.mktmpdir("tile-score-") do |dir|
+    sh("bash", "archive.sh", version, build, dir)
+    ipas = Dir[File.join(dir, "export", "*.ipa")]
+    raise "Expected exactly one exported IPA" unless ipas.one?
+    ipa = ipas.first
+    info = FastlaneCore::IpaFileAnalyser.fetch_info_plist_file(ipa)
+    unless info && info.values_at("CFBundleIdentifier", "CFBundleShortVersionString", "CFBundleVersion") == [bundle_id, version, build]
+      raise "Expected #{bundle_id} #{version} (#{build}) in exported IPA"
+    end
+
+    upload_to_testflight(
+      api_key: api_key, app_identifier: bundle_id, ipa: ipa,
+      skip_waiting_for_build_processing: false, wait_processing_timeout_duration: 2400, skip_submission: true
+    )
+    File.open(summary, "a") { |file| file.puts "- Uploaded and processed build #{build}" } if summary
+    upload_to_app_store(
+      api_key: api_key, app_identifier: bundle_id, app_version: version, build_number: build,
+      skip_binary_upload: true, skip_screenshots: true, skip_metadata: false,
+      release_notes: { "en-US" => notes }, submission_information: submission,
+      submit_for_review: true, automatic_release: true, force: true, run_precheck_before_submit: false
+    )
+    File.open(summary, "a") { |file| file.puts "- Submitted for App Review with automatic release after approval" } if summary
+  end
+end
