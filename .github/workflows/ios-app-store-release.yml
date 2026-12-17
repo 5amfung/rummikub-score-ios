@@ -1,0 +1,61 @@
+name: iOS App Store release
+
+on:
+  workflow_call:
+    inputs:
+      sha: { required: true, type: string }
+      tag: { required: true, type: string }
+      version: { required: true, type: string }
+      body: { required: true, type: string }
+    secrets:
+      IOS_DISTRIBUTION_CERTIFICATE_BASE64: { required: true }
+      IOS_DISTRIBUTION_CERTIFICATE_PASSWORD: { required: true }
+      IOS_PROVISIONING_PROFILE_BASE64: { required: true }
+      ASC_KEY_ID: { required: true }
+      ASC_ISSUER_ID: { required: true }
+      ASC_PRIVATE_KEY: { required: true }
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-store-co.sfng.tilescore
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: xcode-27
+    timeout-minutes: 60
+    env:
+      RELEASE_VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify the published release against this push
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_SHA: ${{ inputs.sha }}
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: ruby .github/scripts/verify-release.rb
+      - run: ruby .github/scripts/select-xcode.rb >> "$GITHUB_ENV"
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973
+        with:
+          ruby-version: '3.4'
+          bundler-cache: true
+      - name: Sign, upload and submit for App Review
+        env:
+          RELEASE_BODY: ${{ inputs.body }}
+          IOS_DISTRIBUTION_CERTIFICATE_BASE64: ${{ secrets.IOS_DISTRIBUTION_CERTIFICATE_BASE64 }}
+          IOS_DISTRIBUTION_CERTIFICATE_PASSWORD: ${{ secrets.IOS_DISTRIBUTION_CERTIFICATE_PASSWORD }}
+          IOS_PROVISIONING_PROFILE_BASE64: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+          IOS_USES_NON_EXEMPT_ENCRYPTION: ${{ vars.IOS_USES_NON_EXEMPT_ENCRYPTION }}
+          FASTLANE_SKIP_UPDATE_CHECK: '1'
+          FASTLANE_OPT_OUT_USAGE: '1'
+        run: bundle exec fastlane release

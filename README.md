@@ -29,6 +29,10 @@ Both `make simulators` and `make run` list running iPhone and iPad simulators th
 
 To run directly in Xcode, open `Tile Score.xcodeproj` and run the `Tile Score` scheme on an iPhone or iPad simulator. The app has no package dependencies.
 
+## Release to the App Store
+
+Ordinary merges to `main` run tests and update the Release Please PR when there are releasable changes. Merging that PR signs and uploads the app, submits it for review, and requests automatic release after approval. Complete the [release setup](AppStore/release.md) before merging the first release PR.
+
 ## Play a game
 
 1. In **Game History**, choose **New Game** and enter four names. Each new game defaults to 60 seconds per turn. To change it, enter a whole number of at least 30 seconds in **Turn duration**. Tap **Start Game** to finish the current game and save the new one.

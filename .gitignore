@@ -10,6 +10,9 @@ xcuserdata/
 
 ## App packaging
 *.ipa
+*.p8
+*.p12
+*.mobileprovision
 *.dSYM.zip
 *.dSYM
 

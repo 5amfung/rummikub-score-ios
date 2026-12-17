@@ -1,0 +1,38 @@
+# Release Tile Score
+
+Merge ordinary changes into `main` as usual. CI runs the Swift and release tests. Release Please collects releasable commits such as `feat:` and `fix:` into a pull request. It proposes **1.0.0** for the first release.
+
+**Merge the Release Please PR only when you want to ship.** The same workflow publishes a GitHub release and checks that its tag, version, and commit match the merge. The Mac job signs and uploads that build, waits for Apple to process it, submits it for App Review, and requests automatic release after approval. Pushing a tag or publishing a release by hand does not start the job.
+
+## Before the first release
+
+1. Create the App Store Connect record for `co.sfng.tilescore` under team `7L6S5824AF`. Complete the [store listing and review checklist](README.md#before-submission), including screenshots, support and privacy URLs, and review contact details. The workflow preserves this listing. On updates, it uses the release notes for English (US) What's New. Check the proposed changelog for customer-facing language before merging.
+2. Keep **Allow GitHub Actions to create and approve pull requests** on in [Actions settings](https://github.com/5amfung/tile-score/settings/actions). The default token can stay read-only.
+3. Add the following [Actions secrets](https://github.com/5amfung/tile-score/settings/secrets/actions). Use a team API key with access to upload builds and submit versions for review. Never commit keys, certificates, profiles, or passwords.
+
+| Secret | Value |
+| --- | --- |
+| `ASC_KEY_ID` | App Store Connect API key ID |
+| `ASC_ISSUER_ID` | Team issuer ID |
+| `ASC_PRIVATE_KEY` | Full raw .p8 text including the PEM header, newlines, and footer |
+| `IOS_DISTRIBUTION_CERTIFICATE_BASE64` | Single-line Base64 of the Apple Distribution .p12 including its private key |
+| `IOS_DISTRIBUTION_CERTIFICATE_PASSWORD` | Password for the .p12 |
+| `IOS_PROVISIONING_PROFILE_BASE64` | Single-line Base64 of the App Store profile for Tile Score and the same certificate |
+
+Confirm the build's export compliance answer before submission. Set the [Actions variable](https://github.com/5amfung/tile-score/settings/variables/actions) `IOS_USES_NON_EXEMPT_ENCRYPTION` to `true` or `false` if Apple needs the answer. The workflow makes no default declaration.
+
+## Verify or recover a release
+
+Open **Actions → Release Please** for the merge commit. On ordinary merges the App Store job is skipped. On a release merge, compare the tag and the submitted build number with the version in App Store Connect.
+
+If delivery fails before upload, fix the configuration and use **Re-run failed jobs** on the original release run. Re-running Release Please itself does not recreate an existing release. If Apple already received the build, inspect the version and review status in App Store Connect before retrying. A new build uses the next available build number. Complete a pending submission there to reuse the uploaded build.
+
+Run the offline checks on macOS with Xcode 27.2 or later and Ruby 3.4.
+
+```sh
+make test
+bundle install
+bundle exec ruby fastlane/release_test.rb
+```
+
+The release tests use temporary files and simulated signing and Apple services. They require no credentials and upload nothing.
