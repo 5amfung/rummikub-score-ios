@@ -56,20 +56,19 @@ private struct TabletopGuide: View {
 
     var body: some View {
         VStack(spacing: 16) {
-            if sideways {
-                Image(systemName: "rotate.right")
-                    .font(.system(size: 52, weight: .medium))
-                    .foregroundStyle(.tint)
-                    .accessibilityHidden(true)
-            } else {
-                PartlyOpenDuo()
-                    .fill(Color(white: 0.42))
-                    .stroke(.white, lineWidth: 2.5)
-                    .frame(width: 34, height: 40)
-                    .frame(width: 68, height: 68)
-                    .background(Color(white: 0.24), in: .rect(cornerRadius: 16))
-                    .accessibilityHidden(true)
+            Group {
+                if sideways {
+                    Image(systemName: "rotate.right")
+                        .font(.system(size: 52, weight: .medium))
+                } else {
+                    PartlyOpenDuo()
+                        .stroke(lineWidth: 5)
+                        .frame(width: 42, height: 50)
+                        .frame(width: 68, height: 68)
+                }
             }
+            .foregroundStyle(.tint)
+            .accessibilityHidden(true)
             Text(sideways ? "Rotate your Duo" : "Open your Duo")
                 .font(.title.bold())
             Text(sideways
