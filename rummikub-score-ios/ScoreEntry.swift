@@ -11,7 +11,6 @@ struct ScoreEntry: View {
 
     private var cancelTitle: String { correcting ? "Cancel" : "Resume Round" }
     private var saveTitle: String { correcting ? "Save Changes" : "Save Round" }
-    private var keyHeight: CGFloat { tabletop ? 62 : 70 }
 
     private static let keyRows = Four(
         [1, 2, 3, 10],
@@ -41,7 +40,6 @@ struct ScoreEntry: View {
                     feedback
                 }
                 keypad
-                    .padding(.top, tabletop ? 10 : 0)
                 if !tabletop { saveButton }
             }
             .padding(.horizontal, 16)
@@ -91,7 +89,7 @@ struct ScoreEntry: View {
 
     private var saveButton: some View {
         Button(saveTitle, systemImage: "checkmark", action: withHaptic(save))
-            .buttonStyle(ActionStyle(colors: .primary, height: tabletop ? 56 : 64))
+            .buttonStyle(ActionStyle(colors: .primary))
             .disabled(draft.round == nil)
     }
 
@@ -100,13 +98,13 @@ struct ScoreEntry: View {
             Button(action: withHaptic { draft.backspace() }) {
                 Label("Backspace", systemImage: "delete.left")
                     .labelStyle(.iconOnly).font(.title2.bold())
-                    .frame(minWidth: 0, maxWidth: .infinity, minHeight: keyHeight).surface(radius: 12)
+                    .frame(minWidth: 0, maxWidth: .infinity, minHeight: GameLayout.keyHeight).surface(radius: 12)
                     .contentShape(.rect)
             }
             Button(action: withHaptic { draft.clear() }) {
                 Text("Clear").font(.title3.bold())
                     .lineLimit(1).minimumScaleFactor(0.7)
-                    .frame(minWidth: 0, maxWidth: .infinity, minHeight: keyHeight).surface(radius: 12)
+                    .frame(minWidth: 0, maxWidth: .infinity, minHeight: GameLayout.keyHeight).surface(radius: 12)
                     .contentShape(.rect)
             }
         }
@@ -133,7 +131,7 @@ struct ScoreEntry: View {
             }
             .lineLimit(1).minimumScaleFactor(0.65)
             .padding(.horizontal, 12)
-            .frame(maxWidth: .infinity, minHeight: tabletop ? keyHeight : 80)
+            .frame(maxWidth: .infinity, minHeight: tabletop ? GameLayout.keyHeight : 80)
             .foregroundStyle(seat.colors.ink)
             .surface(selected ? seat.colors.fill : seat.colors.fill.mix(with: .white, by: 0.65), radius: 14)
             .contentShape(.rect)
@@ -167,7 +165,7 @@ struct ScoreEntry: View {
                     if tabletop { player(seat).frame(width: 220) }
                     ForEach(Self.keyRows[seat], id: \.self) { value in
                         Button(String(value), action: withHaptic { draft.add(value) })
-                            .buttonStyle(TileKeyStyle(shortcut: value == Self.keyRows[seat].last, height: keyHeight))
+                            .buttonStyle(TileKeyStyle(shortcut: value == Self.keyRows[seat].last))
                     }
                 }
             }
@@ -177,7 +175,6 @@ struct ScoreEntry: View {
 
 private struct TileKeyStyle: ButtonStyle {
     let shortcut: Bool
-    let height: CGFloat
 
     func makeBody(configuration: Configuration) -> some View {
         let down = configuration.isPressed
@@ -185,7 +182,7 @@ private struct TileKeyStyle: ButtonStyle {
             .font(.system(size: 32, weight: .heavy, design: .rounded))
             .lineLimit(1).minimumScaleFactor(0.72)
             .foregroundStyle(.ink)
-            .frame(minWidth: 0, maxWidth: .infinity, minHeight: height)
+            .frame(minWidth: 0, maxWidth: .infinity, minHeight: GameLayout.keyHeight)
             .contentShape(.rect)
             .background {
                 RoundedRectangle(cornerRadius: 11)

@@ -1,28 +1,5 @@
 import SwiftUI
 
-struct TableSplit {
-    let upperHeight: CGFloat
-    let lowerHeight: CGFloat
-
-    init?(geometry: GeometryProxy, hinge: DeviceHinge.Status?) {
-        guard hinge == .fullyOpen || hinge == .partiallyOpen else { return nil }
-        let size = geometry.size
-        let division = geometry.reservedRegions(kind: .division, options: .includeInactive).first
-        if let fold = division?.frame {
-            guard fold.width > fold.height else { return nil }
-            upperHeight = fold.minY
-            lowerHeight = size.height - fold.maxY
-        } else {
-            guard size.height > size.width else { return nil }
-            let insets = geometry.safeAreaInsets
-            let center = (size.height + insets.bottom - insets.top) / 2
-            let clearance: CGFloat = 24
-            upperHeight = center - clearance
-            lowerHeight = size.height - center - clearance
-        }
-    }
-}
-
 struct GameDisplay<Content: View>: View {
     let pause: () -> Void
     @ViewBuilder let content: (_ split: TableSplit?) -> Content
@@ -30,25 +7,47 @@ struct GameDisplay<Content: View>: View {
     @State private var hinge: DeviceHinge.Status?
 
     var body: some View {
-        GeometryReader { geometry in
-            let split = TableSplit(geometry: geometry, hinge: hinge)
-            let needsSetup = hinge != nil && split == nil
-            Group {
-                if needsSetup {
-                    TabletopGuide(sideways: hinge != .closed)
+        GeometryReader { viewport in
+            // The keyboard reduces the scroll viewport, but must not change the layout or scale.
+            GeometryReader { display in
+                let layout = layout(for: display)
+                if let layout {
+                    let size = layout.logicalSize(for: viewport.size)
+                    content(layout.split)
+                        .frame(width: size.width, height: size.height)
+                        .scaleEffect(layout.scale)
+                        .frame(width: viewport.size.width, height: viewport.size.height)
                 } else {
-                    content(split)
+                    TabletopGuide(sideways: hinge != .closed)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .onAppear(perform: pause)
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .onChange(of: needsSetup) { _, blocked in
-                if blocked { pause() }
-            }
+            .ignoresSafeArea(.keyboard, edges: .bottom)
         }
         .ignoresSafeArea(.keyboard, edges: hinge == nil ? [] : .bottom)
         .onHingeChange { _, context in
             hinge = context.hinge?.status
         }
+    }
+
+    private func layout(for geometry: GeometryProxy) -> GameLayout? {
+        let size = geometry.size
+        guard let hinge else {
+            return GameLayout(size: size, display: UIDevice.current.userInterfaceIdiom == .pad ? .tablet : .phone)
+        }
+        guard hinge == .fullyOpen || hinge == .partiallyOpen else { return nil }
+        let division = geometry.reservedRegions(kind: .division, options: .includeInactive).first
+        if let fold = division?.frame {
+            guard fold.width > fold.height else { return nil }
+            return GameLayout(size: size, display: .hinged(fold))
+        }
+        guard size.height > size.width else { return nil }
+        let insets = geometry.safeAreaInsets
+        let center = (size.height + insets.bottom - insets.top) / 2
+        let clearance: CGFloat = 24
+        let fold = CGRect(x: 0, y: center - clearance, width: size.width, height: 2 * clearance)
+        return GameLayout(size: size, display: .hinged(fold))
     }
 }
 

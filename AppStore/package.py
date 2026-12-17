@@ -46,7 +46,8 @@ for filename, width, height in [("header.png", 3840, 1646), ("search-results.png
     assets.append(file)
 with tempfile.TemporaryDirectory() as scratch:
     rows = []
-    for device, width, height in [("iPhone", 1320, 2868), ("iPhone-Duo", 2007, 2853)]:
+    for device, width, height in [("iPhone", 1320, 2868), ("iPhone-Duo", 2007, 2853),
+                                  ("iPad", 2064, 2752)]:
         images = sorted((locale / device).glob("*.png"))
         if [file.name[:2] for file in images] != ["01", "02", "03", "04", "05"]:
             raise ValueError(f"Unexpected screenshot order for {device}")
@@ -58,20 +59,23 @@ with tempfile.TemporaryDirectory() as scratch:
                "scale=284:-1,tile=5x1:padding=14:margin=14:color=0xFFF7E7", "-frames:v", "1", row)
         rows.append(row)
         print(f"{device} checked {len(images)} images at {width} × {height}")
-    ffmpeg("-i", rows[0], "-i", rows[1], "-filter_complex", "vstack", "-frames:v", "1", "overview.png")
+    inputs = [arg for row in rows for arg in ("-i", row)]
+    ffmpeg(*inputs, "-filter_complex", f"vstack=inputs={len(rows)}", "-frames:v", "1", "overview.png")
 
-movie = locale / "preview.mp4"
-info = json.loads(subprocess.check_output([
-    "ffprobe", "-v", "error", "-show_format", "-show_streams", "-of", "json", movie]))
-video, audio = info["streams"]
-if not (15 <= float(info["format"]["duration"]) <= 30 and movie.stat().st_size < 500_000_000
-        and (video["width"], video["height"], video["codec_name"]) == (886, 1920, "h264")
-        and video["level"] <= 40 and video["avg_frame_rate"] == "30/1"
-        and video["field_order"] == "progressive" and 10_000_000 <= int(video["bit_rate"]) <= 12_000_000
-        and (audio["codec_name"], audio["channels"], audio["sample_rate"]) == ("aac", 2, "48000")):
-    raise ValueError("Unexpected app preview format")
-ffmpeg("-i", movie, "-f", "null", "-")
-assets.append(movie)
+for movie, width, height in [(locale / "preview.mp4", 886, 1920),
+                             (locale / "iPad/preview.mp4", 1200, 1600)]:
+    info = json.loads(subprocess.check_output([
+        "ffprobe", "-v", "error", "-show_format", "-show_streams", "-of", "json", movie]))
+    video, audio = info["streams"]
+    if not (15 <= float(info["format"]["duration"]) <= 30 and movie.stat().st_size < 500_000_000
+            and (video["width"], video["height"], video["codec_name"]) == (width, height, "h264")
+            and video["level"] <= 40 and video["avg_frame_rate"] == "30/1"
+            and video["field_order"] == "progressive" and 10_000_000 <= int(video["bit_rate"]) <= 12_000_000
+            and (audio["codec_name"], audio["channels"], audio["sample_rate"]) == ("aac", 2, "48000")):
+        raise ValueError(f"Unexpected app preview format in {movie}")
+    ffmpeg("-i", movie, "-f", "null", "-")
+    assets.append(movie)
+
 with ZipFile(destination, "w", compression=ZIP_DEFLATED) as archive:
     for file in assets:
         archive.write(file)

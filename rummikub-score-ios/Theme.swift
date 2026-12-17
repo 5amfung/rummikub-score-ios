@@ -115,7 +115,7 @@ struct BackButton: View {
                 .font(.title3.bold())
                 .lineLimit(1).minimumScaleFactor(0.75)
                 .foregroundStyle(.seaGreen)
-                .frame(minHeight: 52)
+                .frame(minHeight: GameLayout.controlHeight)
                 .contentShape(.rect)
         }
     }

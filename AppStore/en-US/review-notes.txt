@@ -6,4 +6,6 @@ Tile Score keeps score and times turns for four people playing a physical tile g
 4. Tap Save Round. Open Round History and tap the round to edit it. Tap Cancel to leave the scores unchanged.
 5. Return to Play and tap End Game to see standings. Tap Continue Game to play another round.
 
+On iPad, open the app full screen. Tap End Round during play. The scores and paused countdown stay above the keypad. In a small window, the player buttons move above the keypad.
+
 On iPhone Duo, open the inner display in portrait with the fold running horizontally. The upper half shows scores and the countdown. The lower half has the timer controls and score entry.

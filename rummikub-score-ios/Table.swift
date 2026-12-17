@@ -7,17 +7,20 @@ struct Table: View {
     private var tabletop: Bool { split != nil }
 
     var body: some View {
-        if let split {
+        if session.screen == .setup && split?.hasHinge != true {
+            Setup(session: session, split: split)
+        } else if let split {
+            let tabletHistory = !split.hasHinge && session.game == nil
             VStack(spacing: 0) {
                 upright
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .padding(.horizontal, 20)
                     .padding(.vertical, 8)
-                    .frame(height: split.upperHeight)
-                Spacer(minLength: 0)
+                    .frame(height: tabletHistory ? 300 : split.upperHeight)
+                if split.hasHinge { Spacer(minLength: 0) }
                 controls
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .frame(height: split.lowerHeight)
+                    .frame(height: tabletHistory ? nil : split.lowerHeight)
             }
         } else {
             controls
@@ -36,7 +39,7 @@ struct Table: View {
                 }
             }
         } else if session.screen == .setup {
-            Setup(session: session, tabletop: true)
+            Setup(session: session, split: split)
         } else {
             VStack(spacing: 20) {
                 TileFan()
@@ -49,12 +52,8 @@ struct Table: View {
         if let game = session.game {
             panel(game: game)
         } else if session.screen == .setup {
-            if tabletop {
-                StartGameControls(session: session, tabletop: true)
-                    .padding(20)
-            } else {
-                Setup(session: session, tabletop: false)
-            }
+            StartGameControls(session: session, tabletop: true)
+                .padding(20)
         } else {
             GameHistory(session: session, tabletop: tabletop)
         }
@@ -93,7 +92,7 @@ private struct Play: View {
             session.clock.reset()
         }
         GeometryReader { geometry in
-            let compact = geometry.size.height < 470
+            let compact = geometry.size.height < (tabletop ? 470 : 680)
             VStack(spacing: compact ? 6 : 14) {
                 HStack {
                     BackButton(title: "Games", back: session.history)
@@ -107,7 +106,7 @@ private struct Play: View {
                             .font(tabletop ? .title2.bold() : .title3.bold())
                             .lineLimit(1).minimumScaleFactor(0.75)
                             .foregroundStyle(.urgent)
-                            .frame(minHeight: 52).contentShape(.rect)
+                            .frame(minHeight: GameLayout.controlHeight).contentShape(.rect)
                     }
                 }
                 if tabletop {
@@ -120,7 +119,7 @@ private struct Play: View {
                     Button("End Round", systemImage: "checkmark.circle", action: withHaptic { session.scoreRound() })
                     Button("Round History", systemImage: "list.number", action: withHaptic(session.showRounds))
                 }
-                .buttonStyle(ActionStyle(height: tabletop ? 76 : (compact ? 48 : 68),
+                .buttonStyle(ActionStyle(height: tabletop ? 76 : (compact ? GameLayout.controlHeight : 68),
                                          font: tabletop ? .title.bold() : .title3.bold()))
             }
             .padding(.vertical, compact ? 4 : 12)

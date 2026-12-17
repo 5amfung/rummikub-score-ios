@@ -1,12 +1,14 @@
 # Tile Score
 
-Keep score and time turns for four people playing Rummikub at the same table. The app runs on iPhone with iOS 27.2 or later.
+Keep score and time turns for four people playing Rummikub at the same table. The app runs on iPhone and iPad with iOS or iPadOS 27.2 or later.
+
+On iPad, the scoreboard and countdown sit above the controls. Smaller windows use the compact layout. You can resize the window or rotate the iPad while entering a round.
 
 On iPhone Duo, open the inner screen in portrait with the fold running across the screen. Play flat or rest the lower half on the table and tilt the countdown toward the players. The scores stay above the fold and the controls stay below it. You can switch between these positions during a turn or while editing a round.
 
 ## Run locally
 
-Open `Tile Score.xcodeproj` in Xcode 27.3. Run the `Tile Score` scheme on an iPhone simulator. The app has no package dependencies. The Swift package runs the model tests on macOS.
+Open `Tile Score.xcodeproj` in Xcode 27.3. Run the `Tile Score` scheme on an iPhone or iPad simulator. The app has no package dependencies. The Swift package runs the model tests on macOS.
 
 ```sh
 swift test
@@ -17,7 +19,7 @@ xcodebuild -scheme 'Tile Score' -destination 'generic/platform=iOS Simulator' bu
 
 1. In **Game History**, choose **New Game** and enter four names. Each new game defaults to 60 seconds per turn. To change it, enter a whole number of at least 30 seconds in **Turn duration**. Tap **Start Game** to finish the current game and save the new one.
 2. Tap **Start** to begin a turn. **Reset** prepares the next turn. The timer warns at 15, beeps at five through one, and sounds one short alarm burst at zero. **Start** and **Reset** both silence the alarm.
-3. Tap **End Round** to pause the timer and open the keypad. The first player is selected. Choose players to the left of the keypad on Duo or above it on other iPhones. Enter the three losing players' tiles in any order. Each number adds that many points to the selected player's penalty. **Backspace** removes the last tap. **Clear** removes all entries for that player.
+3. Tap **End Round** to pause the timer and open the keypad. The first player is selected. Choose players to the left of the keypad on Duo and large iPad windows, or above it in the compact layout. Enter the three losing players' tiles in any order. Each number adds that many points to the selected player's penalty. **Backspace** removes the last tap. **Clear** removes all entries for that player.
 4. Leave the winner blank. Once three players have penalties, the fourth gets a crown and the sum of their points. If all four have penalties, select the winner and tap **Clear**.
 5. Check the four signed scores. **Save Round** updates the totals. **Resume Round** discards the draft and restores the time held when scoring began.
 6. In **Round History**, tap anywhere on a round to correct it. Each saved penalty starts as one entry. To change the winner, enter the former winner's tiles and clear the new winner's penalty.
