@@ -160,14 +160,14 @@ struct HistoryScores: View {
 
 struct Setup: View {
     @Bindable var session: Session
-    let tabletop: Bool
-    @Environment(\.horizontalSizeClass) private var width
+    let split: TableSplit?
     @FocusState private var focused: Seat?
     @FocusState private var editingDuration: Bool
 
     var body: some View {
-        let tablet = !tabletop && width == .regular && UIDevice.current.userInterfaceIdiom == .pad
-        let wide = tabletop || tablet
+        let tabletop = split?.hasHinge == true
+        let tablet = split?.hasHinge == false
+        let wide = split != nil
         ScrollView {
             VStack(alignment: .leading, spacing: tablet ? 24 : tabletop ? 10 : 16) {
                 if tablet {
@@ -191,7 +191,7 @@ struct Setup: View {
                             SeatBadge(seat: seat, large: wide)
                             TextField("Player \(seat.rawValue + 1)", text: $session.names[seat])
                                 .font(wide ? .title.bold() : .title2.bold())
-                                .frame(minHeight: 44)
+                                .frame(minHeight: GameLayout.controlHeight)
                                 .textInputAutocapitalization(.words)
                                 .autocorrectionDisabled()
                                 .focused($focused, equals: seat)
@@ -209,7 +209,7 @@ struct Setup: View {
                         .keyboardType(.numberPad)
                         .font(.title2.bold().monospacedDigit())
                         .multilineTextAlignment(.center)
-                        .frame(width: 90, height: 52)
+                        .frame(width: 90, height: GameLayout.controlHeight)
                         .surface(.cream, radius: 12)
                         .focused($editingDuration)
                         .onSubmit { editingDuration = false }
@@ -217,7 +217,7 @@ struct Setup: View {
                     if editingDuration {
                         Button(action: withHaptic { editingDuration = false }) {
                             Text("Done").font(.title3.bold()).foregroundStyle(.seaGreen)
-                                .frame(minHeight: 52).contentShape(.rect)
+                                .frame(minHeight: GameLayout.controlHeight).contentShape(.rect)
                         }
                     }
                 }

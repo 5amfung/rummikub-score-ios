@@ -69,9 +69,9 @@ render_preview source/round.mp4 source/game-history.mp4 en-US/preview.mp4 \
     'scale=776:1688:flags=lanczos,pad=886:1920:54:212:color=0x07554F' 5.4
 
 render_preview source/iPad/round.mp4 source/iPad/finish.mp4 en-US/iPad/preview.mp4 \
-    '[0:v]fps=30,trim=end=10[round];
+    '[0:v]fps=30,trim=end=10.5[round];
      [8:v]fps=30,split[save][games];
-     [save]trim=start=0.9:end=3.9,setpts=PTS-STARTPTS[totals];
-     [games]trim=start=6.15,setpts=PTS-STARTPTS[history];
+     [save]trim=start=0.9:end=3.4,setpts=PTS-STARTPTS[totals];
+     [games]trim=start=5.95,setpts=PTS-STARTPTS[history];
      [round][totals][history]concat=n=3:v=1:a=0[footage];' \
-    'scale=1038:1384:flags=lanczos,pad=1200:1600:80:212:color=0x07554F' 5.8
+    'scale=1038:1384:flags=lanczos,pad=1200:1600:80:212:color=0x07554F' 5.5
