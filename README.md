@@ -16,9 +16,11 @@ make run
 
 Enter the number of the simulator you want to use. `make run` boots it, builds the app, then installs and launches it.
 
+`make simulators`, `make install`, and `make run` show only simulators available in Xcode's **Device Hub** that support the `Tile Score` scheme. If the list is empty, start a compatible simulator in **Device Hub** and try again.
+
 | Command | What it does |
 | --- | --- |
-| `make simulators` | List compatible simulators and their device IDs. |
+| `make simulators` | List available compatible simulators and their short device IDs. |
 | `make build` | Build the Debug app for iOS Simulator. |
 | `make install` | Choose a simulator, boot it, build the app, and install it without launching it. |
 | `make test` | Run the Swift package’s model tests on macOS. |
