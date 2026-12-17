@@ -8,12 +8,24 @@ On iPhone Duo, open the inner screen in portrait with the fold running across th
 
 ## Run locally
 
-Open `Tile Score.xcodeproj` in Xcode 27.3. Run the `Tile Score` scheme on an iPhone or iPad simulator. The app has no package dependencies. The Swift package runs the model tests on macOS.
+With Xcode 27.3 and an iPhone or iPad simulator running iOS or iPadOS 27.2 or later, run this command from the repository root.
 
 ```sh
-swift test
-xcodebuild -scheme 'Tile Score' -destination 'generic/platform=iOS Simulator' build
+make run
 ```
+
+Enter the number of the simulator you want to use. `make run` boots it, builds the app, then installs and launches it.
+
+| Command | What it does |
+| --- | --- |
+| `make simulators` | List compatible simulators and their device IDs. |
+| `make build` | Build the Debug app for iOS Simulator. |
+| `make install` | Choose a simulator, boot it, build the app, and install it without launching it. |
+| `make test` | Run the Swift package’s model tests on macOS. |
+| `make clean` | Remove Xcode and Swift package build products. |
+| `make help` or `make` | Show the available commands. |
+
+To run directly in Xcode, open `Tile Score.xcodeproj` and run the `Tile Score` scheme on an iPhone or iPad simulator. The app has no package dependencies.
 
 ## Play a game
 
