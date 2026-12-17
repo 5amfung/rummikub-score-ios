@@ -4,14 +4,13 @@ DERIVED_DATA := .build/DerivedData
 
 BUILD := xcodebuild -scheme "$(SCHEME)" -configuration Debug -derivedDataPath "$(DERIVED_DATA)"
 
-.PHONY: help build test clean simulators install run
+.PHONY: help build test clean simulators run
 help:
 	@printf '%s\n' \
 		'make build       Build the Debug app for iOS Simulator' \
 		'make test        Run Swift package tests' \
 		'make simulators  List compatible simulators available in Device Hub' \
-		'make install     Choose a simulator, boot it, build and install' \
-		'make run         Install and launch the app on a chosen simulator' \
+		'make run         Choose a simulator, build, install, and launch' \
 		'make clean       Clean Xcode and Swift package build products'
 
 build:
@@ -24,19 +23,23 @@ clean:
 	$(BUILD) -destination 'generic/platform=iOS Simulator' clean
 	swift package clean
 
-simulators install run:
+SIMULATORS := .result.devices | map(.properties) \
+	| map(select(.hardware.fidelity == "simulated" and .hardware.osPlatform == "iOS" \
+		and .state.bootState == "booted" and .software.osVersionNumber.components >= ($$minimum | split(".") | map(tonumber)))) \
+	| sort_by(.state.name, .hardware.udid)[] \
+	| [.hardware.udid, .software.osVersionNumber.stringValue, .state.name] | @tsv
+
+simulators run:
 	@set -eo pipefail; \
-	available=$$(xcrun devicectl list devices --quiet --json-output - | \
-		jq -r '.result.devices[] | select(.hardwareProperties.reality == "simulated" and .connectionProperties.tunnelState == "connected") | .hardwareProperties.udid'); \
-	destinations=$$(xcodebuild -scheme "$(SCHEME)" -showdestinations | \
-		sed -En '/Ineligible destinations|Destinations incompatible/q; /platform:iOS Simulator,/s/.*id:([[:xdigit:]-]{36}), *OS:([^,]+), *name:(.*) *\}/\1 \2 \3/p'); \
-	while read -r id os name; do \
-		[[ -n "$$id" ]] && grep -Fxq "$$id" <<< "$$available" || continue; \
+	minimum=$$(plutil -extract build-settings.IPHONEOS_DEPLOYMENT_TARGET raw "$(SCHEME).xcodeproj/project.xcproj"); \
+	destinations=$$(xcrun devicectl list devices --quiet --json-output - | jq -r --arg minimum "$$minimum" '$(SIMULATORS)'); \
+	if [[ -z "$$destinations" ]]; then \
+		echo "Start an iPhone or iPad simulator running iOS $$minimum or later in Xcode's Device Hub." >&2; \
+		[[ "$@" == simulators ]] && exit 0; exit 1; \
+	fi; \
+	while IFS=$$'\t' read -r id os name; do \
 		ids+=("$$id"); devices+=("$$name (iOS $$os) [$${id:0:8}]"); \
 	done <<< "$$destinations"; \
-	if [[ $${#ids[@]} == 0 ]]; then \
-		echo "No compatible simulators available. Start an iPhone or iPad simulator in Xcode's Device Hub and try again." >&2; exit 1; \
-	fi; \
 	if [[ "$@" == simulators ]]; then printf '%s\n' "$${devices[@]}"; exit 0; fi; \
 	PS3="Choose a simulator by number: "; \
 	select device in "$${devices[@]}"; do \
@@ -46,9 +49,6 @@ simulators install run:
 	[[ -n "$$device" ]] || exit 1; \
 	id=$${ids[REPLY-1]}; \
 	xcrun simctl bootstatus "$$id" -b; \
-	open -a Simulator --args -CurrentDeviceUDID "$$id"; \
 	$(BUILD) -destination "id=$$id" build; \
 	xcrun simctl install "$$id" "$(DERIVED_DATA)/Build/Products/Debug-iphonesimulator/$(SCHEME).app"; \
-	if [[ "$@" == run ]]; then \
-		xcrun simctl launch --terminate-running-process "$$id" co.sfng.tilescore; \
-	fi
+	xcrun simctl launch --terminate-running-process "$$id" co.sfng.tilescore
