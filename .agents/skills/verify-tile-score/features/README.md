@@ -8,12 +8,12 @@ This directory is the maintained source for verifying the user-facing behavior o
 - Build and install an isolated verification instance with `.agents/skills/verify-tile-score/scripts/verify-tile-score.sh prepare --udid "$UDID"` and load `source "$RUN_DIR/run.env"`.
 - Launch the isolated bundle identifier with `"$AGENT_DEVICE" open "$BUNDLE_ID"`.
 - Run `.agents/skills/verify-tile-score/scripts/verify-tile-score.sh doctor --run-dir "$RUN_DIR" --agent-device "$AGENT_DEVICE"` and confirm it exits `0` with `BUILD_MATCH=verified` and `FOREGROUND=runningForeground`.
-- Start from an empty `Application Support` container (Game History displays `Ready for a game?` and `New Game`).
+- For a fresh run, confirm `STORE=empty` with no backups and no game cards. `New Game` remains available with saved games. Some layouts also keep `Ready for a game?` visible.
 - Never drive the user's `co.sfng.tilescore` bundle identifier or share one simulator UDID across concurrent verification runs.
 
 ## Driving conventions
 
-- Start every feature from the baseline empty state unless its preconditions name prior saved state. Between features in one run, call `verify-tile-score.sh reset-store --run-dir "$RUN_DIR"` and `"$AGENT_DEVICE" open "$BUNDLE_ID" --relaunch`.
+- Start every feature from the baseline empty state unless its preconditions name prior saved state. To restore the baseline, call `verify-tile-score.sh reset-store --run-dir "$RUN_DIR"` and `"$AGENT_DEVICE" open "$BUNDLE_ID" --relaunch`. Run `doctor` again.
 - Prefer `role=... label="..."`, `role=... value="..."`, and current `@eN` refs over coordinates.
 - Keep quoted names, flags, and Unicode punctuation literal. Tile Score renders Unicode minus `−` (U+2212), curly apostrophe `’` (U+2019), and horizontal ellipsis `…` (U+2026).
 - Run all UI interactions, snapshots, screenshots, recordings, orientation changes, and Duo fold poses through `"$AGENT_DEVICE"`.
@@ -43,7 +43,7 @@ Keep implementation details out of the map. Name only user paths, stable handles
 ## Features
 
 - [New game and setup](./new-game-and-setup.md) covers opening setup, entering four names, turn duration validation, dismissing the number pad, starting a game, and persisting it.
-- [Turn timer](./turn-timer.md) covers starting, pausing, resuming, resetting, and holding timer state across Round History and End Round.
-- [Score and edit rounds](./score-and-edit-rounds.md) covers keypad penalty entry, automatic winner inference, four-penalty recovery, canceling a draft, saving rounds, and editing saved rounds.
-- [End game and history](./end-game-and-history.md) covers ending a game, Final Standings medals, Game History cards, relaunch landing behavior, and continuing a finished game.
+- [Turn timer](./turn-timer.md) covers starting, pausing, resuming, resetting, expiration, and holding timer state across Round History and End Round.
+- [Score and edit rounds](./score-and-edit-rounds.md) covers keypad penalty entry, automatic winner inference, four-penalty recovery, canceling a draft, saving, editing, deleting, and renumbering rounds.
+- [End game and history](./end-game-and-history.md) covers ending a game, Final Standings medals, Game History cards, relaunch landing behavior, continuing a finished game, the offline privacy policy, and game deletion.
 - [Damaged history recovery](./damaged-history-recovery.md) covers launching with a damaged archive, retrying, canceling recovery, backing up the damaged file, and starting fresh.

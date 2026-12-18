@@ -33,25 +33,25 @@ source "$RUN_DIR/run.env"
 "$AGENT_DEVICE" open "$BUNDLE_ID"
 ```
 
-6. Confirm the app is ready. A usable launch from an empty container returns an initial snapshot containing `[text] "Ready for a game?"`, `[button] "New Game"`, and `[link] "Privacy Policy"`. If `open` reports `initialSnapshotError`, run `"$AGENT_DEVICE" wait 'role=button label="New Game"' 10000` and `"$AGENT_DEVICE" snapshot -i`.
+6. Confirm the app is ready. On a fresh install, check that no game cards appear. The initial snapshot includes `[text] "Ready for a game?"`, `[button] "New Game"`, and `[link] "Privacy Policy"`. If `open` reports `initialSnapshotError`, run `"$AGENT_DEVICE" wait 'role=button label="New Game"' 10000` and `"$AGENT_DEVICE" snapshot -i`.
 
-When you finish, or after any failed attempt, follow the teardown steps in [Cleanup](#cleanup).
+Follow [Cleanup](#cleanup) when the run ends, including when you cannot recover from a failure.
 
 ## Doctor
 
-Run this single read-only check before driving a feature and whenever the simulator state looks wrong:
+Run this read-only check before each feature, after each relaunch, and after a failed action. If the app is stuck, relaunch it and check again before continuing.
 
 ```sh
 .agents/skills/verify-tile-score/scripts/verify-tile-score.sh doctor --run-dir "$RUN_DIR" --agent-device "$AGENT_DEVICE"
 ```
 
-`doctor` verifies five facts without changing app state:
+Check these five results without changing app state.
 
 - The target simulator UDID is booted and runs iOS 27.2 or later.
 - The isolated bundle identifier (`co.sfng.tilescore.verify.<run-id>`) is installed on that simulator.
 - The installed app's `Info.plist`, `Tile Score` binary, and `Tile Score.debug.dylib` match the SHA-256 fingerprint of the build created by `prepare`.
 - `agent-device appstate --json` reports `runningForeground` for `$BUNDLE_ID` on `$UDID`.
-- The status of `Library/Application Support/games.json` and any `games-backup-*.json` files matches expectations.
+- The `STORE` line reports whether `games.json` exists, whether its JSON parses, and how many backups exist. Compare it with the expected state. `valid` does not check game rules.
 
 If `doctor` fails, stop and fix the reported mismatch before driving any UI steps.
 
@@ -68,10 +68,12 @@ Use these verified selectors and interaction rules for Tile Score:
 - **Dismiss the number pad before tapping Start Game on iPhone.** The turn duration input matches `label="Turn duration in seconds"`. Filling it opens the iOS number pad, which covers `Start Game` on iPhone. Press `role=button label="Done"` with `--settle` before pressing `role=button label="Start Game"`.
 - **Omit `--settle` when starting or resuming the countdown.** The Play screen ticks every second while running. Press `role=button label="Start"` (or `Resume`) without `--settle`, wait with `"$AGENT_DEVICE" wait 2200`, and press `role=button label="Pause"` with `--settle` to observe a stable paused time.
 - **Match exact Unicode punctuation in assertions.** Negative points use Unicode minus `−` (U+2212), not ASCII hyphen (`"Ana, −10"`). Recovery and timer strings use curly apostrophe `’` (U+2019) and ellipsis `…` (U+2026): `"Can’t open history"`, `"Back Up and Start Fresh…"`, and `"Time’s up"`.
-- **Match Game History cards by score summary value.** Card labels include the formatted timestamp (`"Finished, <date>"` or `"In progress, <date>"`). Match deterministically using `role=button value="1 round, Ana −10, Bo −20, Cy −30, Dee +60"` or the `@eN` ref from `snapshot -i`.
+- **Match Game History cards by score summary value.** Card labels include the formatted timestamp (`"Finished, <date>"` or `"In progress, <date>"`). Use `role=button value="1 round, Ana −10, Bo −20, Cy −30, Dee +60"` for a unique score summary. When two cards share scores, identify the intended game by date and status and press its current `@eN` ref from `snapshot -i`.
+- **Reveal Delete on a game or round.** Run `"$AGENT_DEVICE" snapshot --json` and find the target button’s `rect` in `data.nodes`. Use the card’s midpoint in screen points for the swipe height. Swipe left, then repeat `snapshot --json`. Find the node with `kind` set to `text` and `label` set to `Delete`. Press the center of its `rect` below the trash icon. The icon can cover the button’s center and block `role=button label="Delete"`. Check the alert against the intended card before confirming. The coordinates in each recipe are examples for an iPhone 18 Pro in portrait. Recalculate them after scrolling or changing layouts.
+- **Wait for the deleted row to disappear.** After confirming deletion, `--settle` can report the alert closed while the old card is still visible. Use `wait absent` with the original card’s unique selector. Save a fresh snapshot and screenshot before leaving the list or relaunching.
 - **Re-snapshot after iPhone Duo fold or orientation changes.** Change Duo poses with `"$AGENT_DEVICE" fold closed`, `half-open`, or `open`, and change rotation with `"$AGENT_DEVICE" orientation portrait` or `landscape-left`. Switching between the outer and inner panels invalidates all refs and coordinates. Closed Duo displays `"Open your Duo"`, and landscape unfolded Duo displays `"Rotate your Duo"`.
 
-Between features in a single run, clear the isolated container and relaunch cleanly instead of rebuilding:
+Reuse a saved game when it meets the next recipe’s preconditions. When you need an empty store, clear the isolated game files and relaunch. Run `doctor` again before the next drive.
 
 ```sh
 .agents/skills/verify-tile-score/scripts/verify-tile-score.sh reset-store --run-dir "$RUN_DIR"
@@ -84,9 +86,10 @@ Save every proof artifact under `$EVIDENCE_DIR/<feature>/` (default `/tmp/tile-s
 
 Follow these proof standards for every verified feature:
 
+- **Create the evidence folder first.** For example, run `mkdir -p "$EVIDENCE_DIR/turn-timer"` before redirecting a snapshot. Use the matching feature ID for each journey.
 - **Use the real user path.** Trigger state transitions through visible controls in `agent-device`. Only use `seed-damaged` for damaged-history recovery, where a corrupt file on disk is the real external failure boundary.
 - **Capture both the action and the resulting state.** Record `--settle` diffs or pre-action snapshots alongside post-action accessibility snapshots (`"$AGENT_DEVICE" snapshot > "$EVIDENCE_DIR/<feature>/<step>.snapshot.txt"`) and PNG screenshots (`"$AGENT_DEVICE" screenshot "$EVIDENCE_DIR/<feature>/<step>.png"`).
-- **Verify on-disk side effects alongside visible UI.** After any action that creates a game, saves or edits a round, ends or continues a game, or backs up damaged history, run `inspect-store --run-dir "$RUN_DIR" --out "$EVIDENCE_DIR/<feature>/<step>.store.json"` and assert the persisted JSON or backup file contents.
+- **Verify on-disk side effects alongside visible UI.** After creating, updating, or deleting a game or round, or backing up damaged history, run `inspect-store --run-dir "$RUN_DIR" --out "$EVIDENCE_DIR/<feature>/<step>.store.json"` and assert the persisted JSON or backup file contents.
 - **Run model tests when checking scoring, timer, storage, or layout logic.** Run `make test` and save its output to `$EVIDENCE_DIR/swift-test.log` when verifying logic covered by unit tests alongside the simulator journey.
 - **Never weaken a failing journey.** If a required precondition is missing or an entry point fails, record the failure and add the unmet precondition to that feature's `Gotchas` section.
 

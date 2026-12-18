@@ -1,6 +1,6 @@
 # New game and setup
 
-New game setup lets players enter four names, choose a turn duration of at least 30 seconds, validate invalid durations, and start a tracked game that persists to local storage.
+New game setup lets players enter four names, choose a turn duration of at least 30 seconds, and start a game that saves locally. Shorter durations show an error.
 
 ## Sub-features
 
@@ -28,7 +28,7 @@ Preconditions:
 - **Enter valid duration and dismiss keyboard.** Set `45` seconds and dismiss the number pad. Run `"$AGENT_DEVICE" fill 'label="Turn duration in seconds"' "45" --settle` followed by `"$AGENT_DEVICE" press 'role=button label="Done"' --settle`. The error text disappears, the keyboard closes, and `[button] "Start Game"` is enabled and uncovered.
 - **Start game.** Tap **Start Game**. Run `"$AGENT_DEVICE" press 'role=button label="Start Game"' --settle`. The **Play** screen appears showing `Round 1`, `Ana, 0`, `Bo, 0`, `Cy, 0`, `Dee, 0`, and `Ready, 45 seconds`.
 - **Confirm persistence.** Inspect the container store. Run `.agents/skills/verify-tile-score/scripts/verify-tile-score.sh inspect-store --run-dir "$RUN_DIR" --out "$EVIDENCE_DIR/new-game-and-setup/after-start.store.json"`. The output has `gamesJsonValid: true`, one game with `seconds: 45`, names `Ana`, `Bo`, `Cy`, `Dee`, and `activeID` set to that game's `id`.
-- **Check active-game warning and cancel.** Return to **Game History** and reopen **New Game**. Run `"$AGENT_DEVICE" press 'role=button label="Games"' --settle` and `"$AGENT_DEVICE" press 'role=button label="New Game"' --settle`. The screen shows `Starting a new game finishes your current game.` and `Turn duration in seconds` defaults back to `60`. Tap **Game History** (`"$AGENT_DEVICE" press 'role=button label="Game History"' --settle`) and confirm the game count stays `1`.
+- **Check active-game warning and cancel.** Return to **Game History** and reopen **New Game**. Run `"$AGENT_DEVICE" press 'role=button label="Games"' --settle` and `"$AGENT_DEVICE" press 'role=button label="New Game"' --settle`. The screen shows `Starting a new game finishes your current game.` and `Turn duration in seconds` defaults back to `60`. Tap **Game History** (`"$AGENT_DEVICE" press 'role=button label="Game History"' --settle`) and confirm the same `In progress` card remains. Repeat `inspect-store` with `--out "$EVIDENCE_DIR/new-game-and-setup/cancelled.store.json"` and compare it with `after-start.store.json`. The archive should be unchanged.
 - **Proof.** Capture the Play state and Game History state. Run `"$AGENT_DEVICE" snapshot > "$EVIDENCE_DIR/new-game-and-setup/history.snapshot.txt"` and `"$AGENT_DEVICE" screenshot "$EVIDENCE_DIR/new-game-and-setup/history.png"` (plus a snapshot and screenshot right after starting the game).
 
 ## Gotchas
