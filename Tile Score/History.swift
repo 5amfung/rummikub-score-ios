@@ -47,29 +47,21 @@ struct GameHistory: View {
                 if tabletop {
                     invitation.frame(maxHeight: .infinity)
                 } else {
-                    ViewThatFits(in: .vertical) {
-                        VStack(spacing: 26) {
-                            TileFan()
-                            invitation
-                        }
-                        HStack(spacing: 12) {
-                            TileFan()
-                            invitation
-                        }
-                        invitation
-                    }
-                    .frame(maxHeight: .infinity)
+                    welcome.frame(maxHeight: .infinity)
                 }
             } else {
-                if !tabletop {
-                    let count = session.book.games.count
-                    Text(count == 1 ? "1 game" : "\(count) games")
-                        .font(.headline.monospacedDigit())
-                        .padding(.horizontal, 14).padding(.vertical, 7).surface()
-                        .frame(maxWidth: .infinity, alignment: .trailing)
-                }
                 HistoryScrollView {
                     LazyVStack(spacing: 14) {
+                        if !tabletop {
+                            welcome.padding(.bottom, 16)
+                            HStack {
+                                Text("Game History").font(.title2.bold())
+                                    .accessibilityAddTraits(.isHeader)
+                                Spacer()
+                                Text("\(session.book.games.count)").font(.headline.monospacedDigit())
+                                    .padding(.horizontal, 14).padding(.vertical, 7).surface()
+                            }
+                        }
                         ForEach(session.book.games) { game in
                             Button(action: withHaptic { session.open(game) }) {
                                 GameCard(game: game, active: session.book.activeID == game.id, tabletop: tabletop)
@@ -97,6 +89,20 @@ struct GameHistory: View {
         .frame(maxWidth: 640)
         .sheet(isPresented: $showingPrivacyPolicy) {
             PrivacyPolicy()
+        }
+    }
+
+    private var welcome: some View {
+        ViewThatFits(in: .vertical) {
+            VStack(spacing: 26) {
+                TileFan()
+                invitation
+            }
+            HStack(spacing: 12) {
+                TileFan()
+                invitation
+            }
+            invitation
         }
     }
 
