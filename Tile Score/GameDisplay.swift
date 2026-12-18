@@ -58,7 +58,7 @@ private struct TabletopGuide: View {
         VStack(spacing: 16) {
             Group {
                 if sideways {
-                    Image(systemName: "rotate.right")
+                    Image(systemName: "rotate.left")
                         .font(.system(size: 52, weight: .medium))
                 } else {
                     PartlyOpenDuo()
