@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct ContentView: View {
+    private static var awakeSessions = Set<ObjectIdentifier>()
+
     @Environment(\.scenePhase) private var phase
     @State private var session: Session?
     @State private var loadError: String?
@@ -16,6 +18,12 @@ struct ContentView: View {
                 if let session {
                     Table(session: session, split: split)
                         .environment(audio)
+                        .onChange(of: session.active && phase == .active, initial: true) { _, keepAwake in
+                            setKeepAwake(keepAwake, for: session)
+                        }
+                        .onDisappear {
+                            setKeepAwake(false, for: session)
+                        }
                         .overlay(alignment: .top) {
                             if let error = session.error {
                                 Button(action: withHaptic { session.error = nil }) {
@@ -56,7 +64,6 @@ struct ContentView: View {
             if value != .active { pause() }
         }
         .onChange(of: session?.clock.running, initial: true) { _, running in
-            UIApplication.shared.isIdleTimerDisabled = running == true && phase == .active
             if running == true {
                 audio.send(.prepare)
             } else if let cue = session?.clock.cueAtPause, phase == .active {
@@ -75,6 +82,16 @@ struct ContentView: View {
             catch { return }
             if let cue = session.clock.tick() { audio.send(.play(cue)) }
         }
+    }
+
+    private func setKeepAwake(_ keepAwake: Bool, for session: Session) {
+        let id = ObjectIdentifier(session)
+        if keepAwake {
+            Self.awakeSessions.insert(id)
+        } else {
+            Self.awakeSessions.remove(id)
+        }
+        UIApplication.shared.isIdleTimerDisabled = !Self.awakeSessions.isEmpty
     }
 
     private func load() {
@@ -101,6 +118,5 @@ struct ContentView: View {
     private func pause() {
         session?.clock.pause()
         audio.send(.stop)
-        UIApplication.shared.isIdleTimerDisabled = false
     }
 }
