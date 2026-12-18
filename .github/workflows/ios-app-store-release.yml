@@ -1,6 +1,16 @@
 name: iOS App Store release
 
 on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Published release tag for App Review (e.g. v1.0.0)
+        required: true
+        type: string
+      existing_build_number:
+        description: Processed iOS build to submit for App Review and release automatically after approval (e.g. 1)
+        required: true
+        type: string
   workflow_call:
     inputs:
       sha: { required: true, type: string }
@@ -59,3 +69,45 @@ jobs:
           FASTLANE_SKIP_UPDATE_CHECK: '1'
           FASTLANE_OPT_OUT_USAGE: '1'
         run: bundle exec fastlane release
+
+  recover:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: xcode-27
+    timeout-minutes: 60
+    env:
+      RELEASE_TAG: ${{ inputs.release_tag }}
+      EXISTING_BUILD_NUMBER: ${{ inputs.existing_build_number }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify the release tag and build number
+        run: |
+          ruby <<'RUBY'
+          require "./fastlane/published_release"
+          tag = ENV.fetch("RELEASE_TAG")
+          abort "Expected a stable vX.Y.Z tag" unless tag.match?(PublishedRelease::STABLE_TAG)
+          abort "Expected a positive build number" unless ENV.fetch("EXISTING_BUILD_NUMBER").match?(/\A[1-9]\d*\z/)
+          ref = "refs/tags/#{tag}"
+          abort "Release is not on main" unless system("git", "merge-base", "--is-ancestor", ref, "HEAD")
+          manifest, status = Open3.capture2("git", "show", "#{ref}:.release-please-manifest.json")
+          abort "Wrong manifest version" unless status.success? && JSON.parse(manifest)["."] == tag.delete_prefix("v")
+          RUBY
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973
+        with:
+          ruby-version: '3.4'
+          bundler-cache: true
+      - name: Submit the existing build for App Review with automatic release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+          IOS_USES_NON_EXEMPT_ENCRYPTION: ${{ vars.IOS_USES_NON_EXEMPT_ENCRYPTION }}
+          FASTLANE_SKIP_UPDATE_CHECK: '1'
+          FASTLANE_OPT_OUT_USAGE: '1'
+        run: |
+          bundle exec fastlane submit_existing \
+            release_tag:"$RELEASE_TAG" existing_build_number:"$EXISTING_BUILD_NUMBER"

@@ -31,17 +31,28 @@ If delivery fails before upload, fix the configuration and use **Re-run failed j
 
 If the log says `UPLOAD SUCCEEDED` and shows a delivery UUID, check [Tile Score in App Store Connect](https://appstoreconnect.apple.com/apps/6848328942/testflight/ios) before retrying. Re-running the upload job can allocate a new build number.
 
-Once Apple has processed the build, check that the listing is complete and the version has not already been submitted. Use a checkout with the recovery lane, Ruby 3.4 and an authenticated GitHub CLI. Export `ASC_KEY_ID` and `ASC_ISSUER_ID` in your shell. If Apple still needs an export compliance answer, set `IOS_USES_NON_EXEMPT_ENCRYPTION` to the confirmed value from the release run.
+Once Apple has processed the build, check that the listing is complete and the version has not already been submitted.
 
-**The following command submits build 1 for App Review and requests automatic release after approval.** Replace the key path with the location of your team API key. For another release, use its published tag and the exact build number from the job summary.
+**Both methods submit the selected build for App Review and request automatic release after approval.** Choose one. Both check the published GitHub release and the exact iOS build in App Store Connect. They skip signing and binary upload. They stop if the build is missing or still processing, or if the editable version is newer or waiting for review.
+
+#### Run the workflow on GitHub
+
+1. Open [Actions → iOS App Store release](https://github.com/5amfung/tile-score/actions/workflows/ios-app-store-release.yml) and select **Run workflow**.
+2. Choose the `main` branch. The workflow uses the tools on `main` and checks the manifest at the release tag.
+3. Enter the published `release_tag` and the exact `existing_build_number` from the job summary. For Tile Score 1.0.0 build 1, enter `v1.0.0` and `1`.
+4. Select **Run workflow** to submit the build.
+
+#### Local fallback
+
+Use a checkout with the recovery lane, Ruby 3.4 and an authenticated GitHub CLI. Export `ASC_KEY_ID` and `ASC_ISSUER_ID` in your shell. If Apple still needs an export compliance answer, set `IOS_USES_NON_EXEMPT_ENCRYPTION` to the confirmed value from the release run.
+
+Replace the key path with the location of your team API key. For another release, use its published tag and the exact build number from the job summary.
 
 ```sh
 bundle install
 ASC_PRIVATE_KEY="$(cat /path/to/AuthKey.p8)" \
   bundle exec fastlane submit_existing release_tag:v1.0.0 existing_build_number:1
 ```
-
-The lane checks the published GitHub release and the exact iOS build in App Store Connect. It skips signing and binary upload. It stops if the build is missing or still processing, or if the editable version is newer or waiting for review.
 
 ### Offline checks
 
