@@ -59,12 +59,17 @@ struct ScoreEntry: View {
             }
             .font(.title2.bold())
             .foregroundStyle(draft.selected.colors.ink)
-            if draft.canUndo {
-                Text(draft.selectedTiles.map(String.init).joined(separator: " + "))
-                    .font(.body.monospacedDigit())
-                    .truncationMode(.head)
-                    .foregroundStyle(.ink.opacity(0.8))
+            .fixedSize(horizontal: false, vertical: true)
+            Group {
+                if draft.canUndo {
+                    Text(draft.selectedTiles.map(String.init).joined(separator: " + "))
+                } else {
+                    Text("0").hidden()
+                }
             }
+            .font(.body.monospacedDigit())
+            .truncationMode(.head)
+            .foregroundStyle(.ink.opacity(0.8))
         }
         .lineLimit(1)
     }
