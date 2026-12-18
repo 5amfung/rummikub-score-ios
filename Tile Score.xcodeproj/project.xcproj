@@ -12,6 +12,7 @@
   },
   "files": [
     { "kind": "folder", "path": "Tile Score", "target-membership": [ "Tile Score" ] },
+    { "path": "AppStore/en-US/privacy.md", "target-membership": [ "Tile Score/resources" ] },
     {
       "kind": "group",
       "name": "Products",

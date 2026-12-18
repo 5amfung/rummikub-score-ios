@@ -134,41 +134,27 @@ struct HistoryRow<ID: Equatable, Content: View>: View {
 
 struct GameHistory: View {
     let session: Session
-    let tabletop: Bool
+    let split: TableSplit?
+    @State private var showingPrivacyPolicy = false
     @State private var revealed: UUID?
 
     var body: some View {
+        let tabletop = split != nil
         VStack(spacing: 12) {
-            if !tabletop {
-                HStack {
-                    Text("Game History").font(.largeTitle.bold()).minimumScaleFactor(0.8)
-                    Spacer()
-                    if !session.book.games.isEmpty {
-                        Text("\(session.book.games.count)").font(.headline.monospacedDigit())
-                            .padding(.horizontal, 14).padding(.vertical, 7).surface()
-                    }
-                }
-            }
             if session.book.games.isEmpty {
-                if tabletop {
-                    invitation.frame(maxHeight: .infinity)
+                if split?.hasHinge == true {
+                    Spacer()
+                } else if tabletop {
+                    GameInvitation().frame(maxHeight: .infinity)
                 } else {
-                    ViewThatFits(in: .vertical) {
-                        VStack(spacing: 26) {
-                            TileFan()
-                            invitation
-                        }
-                        HStack(spacing: 12) {
-                            TileFan()
-                            invitation
-                        }
-                        invitation
-                    }
-                    .frame(maxHeight: .infinity)
+                    GameHistoryHeader(count: 0).frame(maxHeight: .infinity)
                 }
             } else {
                 HistoryScrollView {
                     LazyVStack(spacing: 14) {
+                        if !tabletop {
+                            GameHistoryHeader(count: session.book.games.count)
+                        }
                         ForEach(session.book.games) { game in
                             HistoryRow(id: game.id, revealed: $revealed, title: "Delete game?",
                                        message: "This permanently deletes the game from \(game.historyDate) (\(game.roundCount)).",
@@ -185,13 +171,56 @@ struct GameHistory: View {
             Button("New Game", systemImage: "plus", action: withHaptic(session.setup))
                 .buttonStyle(ActionStyle(colors: .primary, height: tabletop ? 80 : 68,
                                          font: tabletop ? .title.bold() : .title2.bold()))
+            Button(action: withHaptic { showingPrivacyPolicy = true }) {
+                Text("Privacy Policy")
+                    .font(.headline).underline()
+                    .foregroundStyle(.seaGreen)
+                    .frame(minHeight: GameLayout.controlHeight)
+                    .contentShape(.rect)
+            }
+            .accessibilityRemoveTraits(.isButton)
+            .accessibilityAddTraits(.isLink)
         }
         .padding(.vertical, 12)
         .padding(.horizontal, 20)
         .frame(maxWidth: 640)
+        .sheet(isPresented: $showingPrivacyPolicy) {
+            PrivacyPolicy()
+        }
     }
+}
 
-    private var invitation: some View {
+struct GameHistoryHeader: View {
+    let count: Int
+
+    var body: some View {
+        VStack(spacing: 30) {
+            ViewThatFits(in: .vertical) {
+                VStack(spacing: 26) {
+                    TileFan()
+                    GameInvitation()
+                }
+                HStack(spacing: 12) {
+                    TileFan()
+                    GameInvitation()
+                }
+                GameInvitation()
+            }
+            if count > 0 {
+                HStack {
+                    Text("Game History").font(.title2.bold())
+                        .accessibilityAddTraits(.isHeader)
+                    Spacer()
+                    Text("\(count)").font(.headline.monospacedDigit())
+                        .padding(.horizontal, 14).padding(.vertical, 7).surface()
+                }
+            }
+        }
+    }
+}
+
+private struct GameInvitation: View {
+    var body: some View {
         VStack(spacing: 8) {
             Text("Ready for a game?").font(.title2.bold())
             Text("Keep score and time each turn for four players.")
@@ -199,6 +228,55 @@ struct GameHistory: View {
                 .frame(maxWidth: 260)
         }
         .multilineTextAlignment(.center)
+    }
+}
+
+private struct PrivacyPolicy: View {
+    @Environment(\.dismiss) private var dismiss
+
+    private static let paragraphs: [String] = {
+        guard let url = Bundle.main.url(forResource: "privacy", withExtension: "md"),
+              let policy = try? String(contentsOf: url, encoding: .utf8) else { return [] }
+        return policy.trimmingCharacters(in: .whitespacesAndNewlines).components(separatedBy: "\n\n")
+    }()
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Button(action: withHaptic { dismiss() }) {
+                Text("Done").font(.headline).foregroundStyle(.seaGreen)
+                    .frame(minWidth: GameLayout.controlHeight, minHeight: GameLayout.controlHeight)
+                    .contentShape(.rect)
+            }
+            .frame(maxWidth: .infinity, alignment: .trailing)
+            .padding(.horizontal, 20)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    ForEach(Self.paragraphs.indices, id: \.self) { index in
+                        let paragraph = Self.paragraphs[index]
+                        if paragraph.hasPrefix("# ") {
+                            Text(paragraph.dropFirst(2)).font(.largeTitle.bold())
+                                .accessibilityAddTraits(.isHeader)
+                        } else if paragraph.hasPrefix("## ") {
+                            Text(paragraph.dropFirst(3)).font(.title2.bold())
+                                .accessibilityAddTraits(.isHeader)
+                                .padding(.top, 8)
+                        } else {
+                            Text(paragraph)
+                        }
+                    }
+                }
+                .padding(.horizontal, 20)
+                .padding(.bottom, 24)
+            }
+            .overlay {
+                if Self.paragraphs.isEmpty {
+                    ContentUnavailableView("Can’t open privacy policy", systemImage: "doc.text")
+                }
+            }
+        }
+        .fontDesign(.rounded)
+        .foregroundStyle(.ink)
+        .background(.cream)
     }
 }
 
