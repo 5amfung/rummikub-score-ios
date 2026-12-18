@@ -38,29 +38,25 @@ struct HistoryScrollView<Content: View>: View {
 
 struct GameHistory: View {
     let session: Session
-    let tabletop: Bool
+    let split: TableSplit?
     @State private var showingPrivacyPolicy = false
 
     var body: some View {
+        let tabletop = split != nil
         VStack(spacing: 12) {
             if session.book.games.isEmpty {
-                if tabletop {
-                    invitation.frame(maxHeight: .infinity)
+                if split?.hasHinge == true {
+                    Spacer()
+                } else if tabletop {
+                    GameInvitation().frame(maxHeight: .infinity)
                 } else {
-                    welcome.frame(maxHeight: .infinity)
+                    GameHistoryHeader(count: 0).frame(maxHeight: .infinity)
                 }
             } else {
                 HistoryScrollView {
                     LazyVStack(spacing: 14) {
                         if !tabletop {
-                            welcome.padding(.bottom, 16)
-                            HStack {
-                                Text("Game History").font(.title2.bold())
-                                    .accessibilityAddTraits(.isHeader)
-                                Spacer()
-                                Text("\(session.book.games.count)").font(.headline.monospacedDigit())
-                                    .padding(.horizontal, 14).padding(.vertical, 7).surface()
-                            }
+                            GameHistoryHeader(count: session.book.games.count)
                         }
                         ForEach(session.book.games) { game in
                             Button(action: withHaptic { session.open(game) }) {
@@ -91,22 +87,39 @@ struct GameHistory: View {
             PrivacyPolicy()
         }
     }
+}
 
-    private var welcome: some View {
-        ViewThatFits(in: .vertical) {
-            VStack(spacing: 26) {
-                TileFan()
-                invitation
+struct GameHistoryHeader: View {
+    let count: Int
+
+    var body: some View {
+        VStack(spacing: 30) {
+            ViewThatFits(in: .vertical) {
+                VStack(spacing: 26) {
+                    TileFan()
+                    GameInvitation()
+                }
+                HStack(spacing: 12) {
+                    TileFan()
+                    GameInvitation()
+                }
+                GameInvitation()
             }
-            HStack(spacing: 12) {
-                TileFan()
-                invitation
+            if count > 0 {
+                HStack {
+                    Text("Game History").font(.title2.bold())
+                        .accessibilityAddTraits(.isHeader)
+                    Spacer()
+                    Text("\(count)").font(.headline.monospacedDigit())
+                        .padding(.horizontal, 14).padding(.vertical, 7).surface()
+                }
             }
-            invitation
         }
     }
+}
 
-    private var invitation: some View {
+private struct GameInvitation: View {
+    var body: some View {
         VStack(spacing: 8) {
             Text("Ready for a game?").font(.title2.bold())
             Text("Keep score and time each turn for four players.")
