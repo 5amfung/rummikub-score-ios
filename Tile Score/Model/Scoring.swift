@@ -41,9 +41,11 @@ struct Four<Value> {
 }
 
 extension Four: Codable where Value: Codable {}
+extension Four: Equatable where Value: Equatable {}
 extension Four: Sendable where Value: Sendable {}
 
-struct Round: Codable {
+struct Round: Codable, Equatable {
+    var id: UUID?
     let winner: Seat
     let penalties: Four<Int>
 
@@ -97,7 +99,7 @@ struct Standing {
     let medal: Medal?
 }
 
-struct Game: Identifiable, Codable {
+struct Game: Identifiable, Codable, Equatable {
     var id = UUID()
     var created = Date()
     let names: Four<String>

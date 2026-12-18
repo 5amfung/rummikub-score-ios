@@ -58,6 +58,20 @@ import Observation
         screen = active ? .play : .standings
     }
 
+    func deleteGame(_ id: UUID) {
+        save {
+            let wasActive = book.activeID == id
+            try book.deleteGame(id)
+            if wasActive { clock = TurnClock() }
+            if gameID == id { history() }
+        }
+    }
+
+    func deleteRound(at index: Int) {
+        guard let gameID else { return }
+        save { try book.deleteRound(at: index, game: gameID) }
+    }
+
     func setActive(_ playing: Bool) {
         save {
             try book.activate(playing ? gameID : nil)
@@ -115,9 +129,31 @@ import Observation
     }
 
     private func save(_ change: () throws -> Void) {
+        let previousActiveID = book.activeID
+        let previousGame = game
+        let wasActive = active
         do {
             try change()
             error = nil
+        } catch is Scorebook.HistoryChanged {
+            if previousActiveID != book.activeID {
+                clock = TurnClock(seconds: book.activeSeconds)
+            }
+            error = "History changed in another window. Your change wasn’t saved. Review the update and try again."
+            guard previousGame != game || wasActive != active else { return }
+            switch screen {
+            case .score where active:
+                return
+            case .correct(let index):
+                if let rounds = previousGame?.rounds, rounds.indices.contains(index),
+                   rounds[index].id != nil, let newIndex = game?.rounds.firstIndex(of: rounds[index]) {
+                    screen = .correct(index: newIndex)
+                    return
+                }
+            default: break
+            }
+            history()
+            draft = Draft()
         } catch {
             self.error = "Couldn’t save changes. " + error.localizedDescription
         }

@@ -132,6 +132,295 @@ private func withStore(_ verify: (Scorebook, URL) throws -> Void) throws {
     }
 }
 
+@Test func deletingGamesOnlyResetsTheDeletedGamesTurn() throws {
+    try withStore { book, file in
+        try book.start(names)
+        let finished = try #require(book.activeID)
+        try book.save(round(), game: finished)
+        try book.start(names, seconds: 91)
+        let active = try #require(book.activeID)
+        let session = Session(book: book)
+        let start = ContinuousClock.now
+        session.clock.toggle(at: start)
+        session.clock.pause(at: start + .seconds(11))
+
+        session.deleteGame(finished)
+        let restored = try Scorebook(file: file)
+        #expect(restored.games.map(\.id) == [active])
+        #expect(restored.activeID == active)
+        #expect(session.clock.seconds == 80)
+        #expect(session.clock.action == "Resume")
+
+        session.deleteGame(active)
+        #expect(session.clock == TurnClock())
+        #expect(session.screen == .history)
+        let empty = try Scorebook(file: file)
+        #expect(empty.games.isEmpty)
+        #expect(empty.activeID == nil)
+    }
+}
+
+@Test func deletingRoundsKeepsTheirOrderAndUpdatesStandings() throws {
+    try withStore { book, file in
+        try book.start(names)
+        let game = try #require(book.activeID)
+        for winner in [Seat.first, .second, .fourth] {
+            try book.save(round(wonBy: winner), game: game)
+        }
+        let session = Session(book: book)
+        session.open(book.games[0])
+        session.showRounds()
+        session.deleteRound(at: 1)
+        #expect(session.screen == .rounds)
+        #expect(session.game?.totals.values == [50, -30, -50, 30])
+        let saved = try Scorebook(file: file).games[0]
+        #expect(saved.rounds.map(\.winner) == [.first, .fourth])
+        #expect(saved.standings.map(\.seat) == [.first, .fourth, .second, .third])
+
+        session.deleteRound(at: 0)
+        session.deleteRound(at: 0)
+        let restored = try Scorebook(file: file)
+        #expect(restored.activeID == game)
+        #expect(restored.games[0].rounds.isEmpty)
+        #expect(restored.games[0].totals.values == [0, 0, 0, 0])
+    }
+}
+
+@Test func savingFromAnotherWindowCannotBringBackADeletedGame() throws {
+    try withStore { book, file in
+        try book.start(names)
+        let game = try #require(book.games.first)
+        let other = Session(book: try Scorebook(file: file))
+        other.open(game)
+        other.scoreRound()
+        other.draft = Draft(editing: try round())
+
+        try book.deleteGame(game.id)
+        other.saveEntry()
+
+        #expect(other.error != nil)
+        #expect(other.screen == .history)
+        #expect(other.book.games.isEmpty)
+        let restored = try Scorebook(file: file)
+        #expect(restored.games.isEmpty)
+        #expect(restored.activeID == nil)
+    }
+}
+
+@Test func staleRoundDeletionReloadsHistoryBeforeRetrying() throws {
+    try withStore { book, file in
+        try book.start(names)
+        let id = try #require(book.activeID)
+        for winner in [Seat.first, .second, .third] {
+            try book.save(round(wonBy: winner), game: id)
+        }
+        let other = Session(book: try Scorebook(file: file))
+        other.open(book.games[0])
+        other.showRounds()
+
+        try book.deleteRound(at: 0, game: id)
+        other.deleteRound(at: 1)
+        #expect(other.error != nil)
+        #expect(other.screen == .history)
+        #expect(other.book.games[0].rounds.map(\.winner) == [.second, .third])
+        #expect(try Scorebook(file: file).games[0].rounds.map(\.winner) == [.second, .third])
+
+        other.open(other.book.games[0])
+        other.showRounds()
+        other.deleteRound(at: 0)
+        #expect(other.error == nil)
+        #expect(try Scorebook(file: file).games[0].rounds.map(\.winner) == [.third])
+    }
+}
+
+@Test func staleConfirmationCannotDeleteANewRoundWithIdenticalScores() throws {
+    try withStore { book, file in
+        try book.start(names)
+        let id = try #require(book.activeID)
+        let scores = try round()
+        try book.save(scores, game: id)
+        let other = Session(book: try Scorebook(file: file))
+        other.open(book.games[0])
+        other.showRounds()
+
+        try book.deleteRound(at: 0, game: id)
+        try book.save(scores, game: id)
+        other.deleteRound(at: 0)
+        #expect(other.error != nil)
+        #expect(other.screen == .history)
+        #expect(try Scorebook(file: file).games[0].rounds.count == 1)
+    }
+}
+
+@Test func unrelatedDeletionPreservesTheDraftAndPausedTurnOnConflict() throws {
+    try withStore { book, file in
+        try book.start(names)
+        let old = try #require(book.activeID)
+        try book.start(names)
+        let active = try #require(book.activeID)
+        try book.save(round(), game: active)
+        let other = Session(book: try Scorebook(file: file))
+        other.open(book.games[0])
+        let start = ContinuousClock.now
+        other.clock.toggle(at: start)
+        other.clock.pause(at: start + .seconds(7))
+        other.showRounds()
+        other.edit(0, round: book.games[0].rounds[0])
+        other.draft.selected = .second
+        other.draft.add(13)
+
+        try book.deleteGame(old)
+        other.saveEntry()
+        #expect(other.error != nil)
+        #expect(other.screen == .correct(index: 0))
+        #expect(other.clock.seconds == 53)
+        #expect(other.draft.selectedTiles == [20, 13])
+
+        other.saveEntry()
+        #expect(other.error == nil)
+        let restored = try Scorebook(file: file)
+        #expect(restored.games.map(\.id) == [active])
+        #expect(restored.games[0].rounds[0].penalties[.second] == 33)
+    }
+}
+
+@Test(arguments: [0, 2])
+func deletingAnotherRoundPreservesTheCorrection(at deletedIndex: Int) throws {
+    try withStore { book, file in
+        try book.start(names)
+        let id = try #require(book.activeID)
+        for _ in 0..<3 { try book.save(round(), game: id) }
+        let other = Session(book: try Scorebook(file: file))
+        let original = book.games[0].rounds[1]
+        other.open(book.games[0])
+        other.showRounds()
+        other.edit(1, round: original)
+        other.draft.selected = .second
+        other.draft.add(13)
+
+        try book.deleteRound(at: deletedIndex, game: id)
+        other.saveEntry()
+        let updatedIndex = deletedIndex == 0 ? 0 : 1
+        #expect(other.error != nil)
+        #expect(other.screen == .correct(index: updatedIndex))
+        #expect(other.draft.selectedTiles == [20, 13])
+        other.saveEntry()
+        #expect(other.error == nil)
+        let remaining = try Scorebook(file: file).games[0].rounds
+        #expect(remaining.count == 2)
+        #expect(remaining[updatedIndex].id == original.id)
+        #expect(remaining[updatedIndex].penalties[.second] == 33)
+        #expect(remaining[1 - updatedIndex].penalties[.second] == 20)
+    }
+}
+
+@Test func conflictingLegacyCorrectionCannotOverwriteAMatchingRound() throws {
+    try withStore { _, file in
+        let archive = """
+        {"games":[{"id":"23438125-37C7-43A0-85B4-715534CA8505","created":0,
+        "names":{"first":"Ana","second":"Bo","third":"Cy","fourth":"Dee"},"rounds":[
+        {"winner":0,"penalties":{"first":0,"second":20,"third":30,"fourth":10}},
+        {"winner":0,"penalties":{"first":0,"second":25,"third":30,"fourth":10}}]}],"seconds":60}
+        """
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try archive.write(to: file, atomically: true, encoding: .utf8)
+        let session = Session(book: try Scorebook(file: file))
+        let game = session.book.games[0]
+        session.open(game)
+        session.showRounds()
+        session.edit(1, round: game.rounds[1])
+        session.draft.selected = .second
+        session.draft.add(13)
+
+        try Scorebook(file: file).save(game.rounds[1], game: game.id, replacing: 0)
+        session.saveEntry()
+        #expect(session.error != nil)
+        #expect(session.screen == .history)
+        session.saveEntry()
+        let saved = try Scorebook(file: file)
+        #expect(saved.games[0].rounds.map { $0.penalties[.second] } == [25, 25])
+    }
+}
+
+@Test func deletingAPreviousRoundPreservesNewScoreEntry() throws {
+    try withStore { book, file in
+        try book.start(names)
+        let id = try #require(book.activeID)
+        try book.save(round(), game: id)
+        let other = Session(book: try Scorebook(file: file))
+        other.open(book.games[0])
+        other.scoreRound()
+        let entry = other.screen
+        other.draft = Draft(editing: try round(wonBy: .second))
+
+        try book.deleteRound(at: 0, game: id)
+        other.saveEntry()
+        #expect(other.error != nil)
+        #expect(other.screen == entry)
+        #expect(other.draft.winner == .second)
+        other.saveEntry()
+        #expect(try Scorebook(file: file).games[0].rounds.map(\.winner) == [.second])
+    }
+}
+
+@Test func reformattingHistoryDoesNotBlockDeletion() throws {
+    try withStore { book, file in
+        try book.start(names)
+        let id = try #require(book.activeID)
+        try book.save(round(), game: id)
+        var data = try Data(contentsOf: file)
+        data.append(0x0A)
+        try data.write(to: file)
+
+        try book.deleteRound(at: 0, game: id)
+        #expect(try Scorebook(file: file).games[0].rounds.isEmpty)
+    }
+}
+
+@Test func invalidDeletionsLeaveHistoryIntact() throws {
+    try withStore { book, file in
+        try book.start(names)
+        let game = try #require(book.activeID)
+        try book.save(round(), game: game)
+        let original = try Data(contentsOf: file)
+        #expect(throws: Scorebook.InvalidInput.missingGame) { try book.deleteGame(UUID()) }
+        #expect(throws: Scorebook.InvalidInput.missingGame) { try book.deleteRound(at: 0, game: UUID()) }
+        for index in [-1, 1] {
+            #expect(throws: Scorebook.InvalidInput.invalidRound) { try book.deleteRound(at: index, game: game) }
+        }
+        #expect(try Data(contentsOf: file) == original)
+    }
+}
+
+@Test func failedDeletionsPreserveTheGameAndPausedTurn() throws {
+    try withStore { book, file in
+        try book.start(names, seconds: 91)
+        let game = try #require(book.activeID)
+        try book.save(round(), game: game)
+        let session = Session(book: book)
+        session.open(book.games[0])
+        let start = ContinuousClock.now
+        session.clock.toggle(at: start)
+        session.clock.pause(at: start + .seconds(11))
+        session.showRounds()
+        try FileManager.default.removeItem(at: file)
+        try FileManager.default.createDirectory(at: file, withIntermediateDirectories: true)
+
+        session.deleteRound(at: 0)
+        #expect(session.error != nil)
+        #expect(session.game?.rounds.count == 1)
+        #expect(session.screen == .rounds)
+        session.error = nil
+        session.history()
+        session.deleteGame(game)
+        #expect(session.error != nil)
+        #expect(book.games.map(\.id) == [game])
+        #expect(book.activeID == game)
+        #expect(session.clock.seconds == 80)
+        #expect(session.clock.action == "Resume")
+    }
+}
+
 @Test func positiveMedalsUseDistinctTotals() throws {
     try withStore { book, _ in
         try book.start(names)
