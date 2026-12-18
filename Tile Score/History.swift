@@ -36,10 +36,107 @@ struct HistoryScrollView<Content: View>: View {
     }
 }
 
+private struct HistorySwipe: UIGestureRecognizerRepresentable {
+    let handle: (UIPanGestureRecognizer) -> Void
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+            guard let pan = gestureRecognizer as? UIPanGestureRecognizer else { return false }
+            let velocity = pan.velocity(in: pan.view)
+            return abs(velocity.x) > abs(velocity.y)
+        }
+    }
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
+
+    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
+        let pan = UIPanGestureRecognizer()
+        pan.delegate = context.coordinator
+        return pan
+    }
+
+    func handleUIGestureRecognizerAction(_ recognizer: UIPanGestureRecognizer, context: Context) {
+        handle(recognizer)
+    }
+}
+
+struct HistoryRow<ID: Equatable, Content: View>: View {
+    let id: ID
+    @Binding var revealed: ID?
+    let title: String
+    let message: String
+    let confirmation: String
+    let delete: () -> Void
+    @ViewBuilder let content: Content
+    @State private var drag: CGFloat = 0
+    @State private var confirming = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private let buttonWidth: CGFloat = 76
+    private let spacing: CGFloat = 10
+    private var revealWidth: CGFloat { buttonWidth + spacing }
+    private var isOpen: Bool { revealed == id }
+    private var animation: Animation? { reduceMotion ? nil : .snappy(duration: 0.22) }
+
+    var body: some View {
+        let width = min(revealWidth, max(0, (isOpen ? revealWidth : 0) - drag))
+        content
+            .accessibilityAction(named: "Delete", requestDeletion)
+            .padding(.trailing, width)
+            .overlay(alignment: .trailing) {
+                Button(role: .destructive, action: withHaptic(requestDeletion)) {
+                    VStack(spacing: 5) {
+                        Image(systemName: "trash").font(.title2)
+                        Text("Delete").font(.subheadline.bold()).lineLimit(1).minimumScaleFactor(0.65)
+                    }
+                    .foregroundStyle(.white)
+                    .frame(width: buttonWidth)
+                    .frame(maxHeight: .infinity)
+                    .background(.urgent, in: .rect(cornerRadius: 17))
+                    .contentShape(.rect)
+                }
+                .accessibilityLabel("Delete")
+                .frame(width: max(0, width - spacing), alignment: .leading)
+                .clipped()
+                .allowsHitTesting(isOpen)
+                .accessibilityHidden(!isOpen)
+            }
+            .gesture(HistorySwipe(handle: swipe))
+            .alert(title, isPresented: $confirming) {
+                Button(confirmation, role: .destructive, action: withHaptic(delete))
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text(message)
+            }
+    }
+
+    private func swipe(_ pan: UIPanGestureRecognizer) {
+        let translation = pan.translation(in: pan.view).x
+        switch pan.state {
+        case .began, .changed:
+            if !isOpen, revealed != nil { withAnimation(animation) { revealed = nil } }
+            drag = translation
+        case .ended:
+            withAnimation(animation) {
+                revealed = translation < (isOpen ? 30 : -30) ? id : nil
+                drag = 0
+            }
+        default:
+            withAnimation(animation) { drag = 0 }
+        }
+    }
+
+    private func requestDeletion() {
+        withAnimation(animation) { revealed = nil }
+        confirming = true
+    }
+}
+
 struct GameHistory: View {
     let session: Session
     let split: TableSplit?
     @State private var showingPrivacyPolicy = false
+    @State private var revealed: UUID?
 
     var body: some View {
         let tabletop = split != nil
@@ -59,10 +156,14 @@ struct GameHistory: View {
                             GameHistoryHeader(count: session.book.games.count)
                         }
                         ForEach(session.book.games) { game in
-                            Button(action: withHaptic { session.open(game) }) {
-                                GameCard(game: game, active: session.book.activeID == game.id, tabletop: tabletop)
+                            HistoryRow(id: game.id, revealed: $revealed, title: "Delete game?",
+                                       message: "This permanently deletes the game from \(game.historyDate) (\(game.roundCount)).",
+                                       confirmation: "Delete Game", delete: { session.deleteGame(game.id) }) {
+                                Button(action: withHaptic { session.open(game) }) {
+                                    GameCard(game: game, active: session.book.activeID == game.id, tabletop: tabletop)
+                                }
+                                .accessibilityHint("Review scores and rounds")
                             }
-                            .accessibilityHint("Review scores and rounds")
                         }
                     }
                 }
@@ -179,6 +280,11 @@ private struct PrivacyPolicy: View {
     }
 }
 
+private extension Game {
+    var historyDate: String { created.formatted(date: .abbreviated, time: .shortened) }
+    var roundCount: String { rounds.count == 1 ? "1 round" : "\(rounds.count) rounds" }
+}
+
 private struct GameCard: View {
     let game: Game
     let active: Bool
@@ -190,28 +296,29 @@ private struct GameCard: View {
                 Text(active ? "In progress" : "Finished")
                     .bold()
                     .foregroundStyle(active ? Color.seaGreen : Color.ink)
-                Text(game.rounds.count == 1 ? "1 round" : "\(game.rounds.count) rounds")
+                Text(game.roundCount)
                     .foregroundStyle(.ink.opacity(0.76))
                 Spacer()
                 Image(systemName: "chevron.right").foregroundStyle(.ink.opacity(0.76))
             }
             .font(tabletop ? .title3 : .body)
+            .lineLimit(1).minimumScaleFactor(0.65)
             HistoryScores(names: game.names, scores: game.totals, tabletop: tabletop)
-            Text(game.created.formatted(date: .abbreviated, time: .shortened))
+            Text(game.historyDate)
                 .font(tabletop ? .body : .subheadline).foregroundStyle(.ink.opacity(0.76))
+                .lineLimit(1).minimumScaleFactor(0.65)
         }
         .padding(16)
         .surface(active ? .white.mix(with: .seaGreen, by: 0.06) : .white)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(active ? "In progress" : "Finished"), \(game.created.formatted(date: .abbreviated, time: .shortened))")
+        .accessibilityLabel("\(active ? "In progress" : "Finished"), \(game.historyDate)")
         .accessibilityValue(scoreSummary)
     }
 
     private var scoreSummary: String {
         let totals = game.totals
         let scores = Seat.allCases.map { "\(game.names[$0]) \(totals[$0].signedPoints)" }
-        let rounds = game.rounds.count == 1 ? "1 round" : "\(game.rounds.count) rounds"
-        return ([rounds] + scores).joined(separator: ", ")
+        return ([game.roundCount] + scores).joined(separator: ", ")
     }
 }
 

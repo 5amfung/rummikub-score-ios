@@ -197,6 +197,7 @@ struct RoundHistory: View {
     let game: Game
     let session: Session
     let tabletop: Bool
+    @State private var revealed: Int?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -212,18 +213,13 @@ struct RoundHistory: View {
                 HistoryScrollView {
                     LazyVStack(spacing: 12) {
                         ForEach(game.rounds.indices.reversed(), id: \.self) { index in
-                            let round = game.rounds[index]
-                            let scores = round.scores
-                            Button(action: withHaptic { session.edit(index, round: round) }) {
-                                VStack(alignment: .leading, spacing: 10) {
-                                    Text("Round \(index + 1)").font(tabletop ? .title2.bold() : .title3.bold())
-                                    HistoryScores(names: game.names, scores: scores, tabletop: tabletop)
-                                }
-                                .padding(14).surface().contentShape(.rect)
+                            let message = "This permanently removes Round \(index + 1) from the game. Scores will update."
+                                + (index + 1 < game.rounds.count ? " Later rounds will be renumbered." : "")
+                            HistoryRow(id: index, revealed: $revealed, title: "Delete Round \(index + 1)?",
+                                       message: message, confirmation: "Delete Round",
+                                       delete: { session.deleteRound(at: index) }) {
+                                roundButton(at: index)
                             }
-                            .accessibilityLabel("Round \(index + 1), won by \(game.names[round.winner])")
-                            .accessibilityValue(Seat.allCases.map { "\(game.names[$0]) \(scores[$0].signedPoints)" }.joined(separator: ", "))
-                            .accessibilityHint("Edit this round")
                         }
                     }
                 }
@@ -232,5 +228,20 @@ struct RoundHistory: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 6)
         .frame(maxWidth: 750)
+    }
+
+    private func roundButton(at index: Int) -> some View {
+        let round = game.rounds[index]
+        let scores = round.scores
+        return Button(action: withHaptic { session.edit(index, round: round) }) {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Round \(index + 1)").font(tabletop ? .title2.bold() : .title3.bold())
+                HistoryScores(names: game.names, scores: scores, tabletop: tabletop)
+            }
+            .padding(14).surface().contentShape(.rect)
+        }
+        .accessibilityLabel("Round \(index + 1), won by \(game.names[round.winner])")
+        .accessibilityValue(Seat.allCases.map { "\(game.names[$0]) \(scores[$0].signedPoints)" }.joined(separator: ", "))
+        .accessibilityHint("Edit this round")
     }
 }
