@@ -33,7 +33,7 @@ source "$RUN_DIR/run.env"
 "$AGENT_DEVICE" open "$BUNDLE_ID"
 ```
 
-6. Confirm the app is ready. A usable launch from an empty container returns an initial snapshot containing `[text] "Game History"`, `[text] "Ready for a game?"`, and `[button] "New Game"`. If `open` reports `initialSnapshotError`, run `"$AGENT_DEVICE" wait 'role=button label="New Game"' 10000` and `"$AGENT_DEVICE" snapshot -i`.
+6. Confirm the app is ready. A usable launch from an empty container returns an initial snapshot containing `[text] "Ready for a game?"`, `[button] "New Game"`, and `[link] "Privacy Policy"`. If `open` reports `initialSnapshotError`, run `"$AGENT_DEVICE" wait 'role=button label="New Game"' 10000` and `"$AGENT_DEVICE" snapshot -i`.
 
 When you finish, or after any failed attempt, follow the teardown steps in [Cleanup](#cleanup).
 

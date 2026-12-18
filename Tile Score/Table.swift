@@ -40,6 +40,9 @@ struct Table: View {
             }
         } else if session.screen == .setup {
             Setup(session: session, split: split)
+        } else if split?.hasHinge == true {
+            GameHistoryHeader(count: session.book.games.count)
+                .frame(maxWidth: 600)
         } else {
             VStack(spacing: 20) {
                 TileFan()
@@ -55,7 +58,7 @@ struct Table: View {
             StartGameControls(session: session, tabletop: true)
                 .padding(20)
         } else {
-            GameHistory(session: session, tabletop: tabletop)
+            GameHistory(session: session, split: split)
         }
     }
 
