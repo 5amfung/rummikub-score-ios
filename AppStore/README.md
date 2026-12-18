@@ -24,8 +24,8 @@ For both videos, set the [preview](https://developer.apple.com/help/app-store-co
 
 - Confirm that **Tile Score** is available in App Store Connect. The build uses **co.sfng.tilescore**. Review the descriptive Rummikub reference before publishing. The listing makes no affiliation claim.
 - Publish the [support draft](en-US/support.md) at a public page with a way to reach support. Supply that page as the [Support URL](https://developer.apple.com/help/app-store-connect/reference/app-information/platform-version-information/). The draft intentionally omits contact details.
-- Publish the [privacy draft](en-US/privacy.md). Enter its public URL in App Store Connect and add an accessible link in the app. The current build lacks this link. See [App Review Guideline 5.1.1](https://developer.apple.com/app-store/review/guidelines/#privacy).
-- Based on the current code, **Data Not Collected** fits the [App Privacy questions](https://developer.apple.com/app-store/app-privacy-details/). Confirm the release build still stores game data locally and includes no third-party collection. The privacy draft distinguishes app storage from [device backups](https://support.apple.com/en-us/108770).
+- Publish the [privacy policy](en-US/privacy.md) and enter its public URL in App Store Connect. On the launch screen, tap **Privacy Policy** below **New Game**. Check that the offline copy matches the published text. See [App Review Guideline 5.1.1](https://developer.apple.com/app-store/review/guidelines/#privacy).
+- Based on the current code, **Data Not Collected** fits the [App Privacy questions](https://developer.apple.com/app-store/app-privacy-details/). Confirm the release build still stores game data locally and includes no third-party collection. The privacy policy distinguishes app storage from [device backups](https://support.apple.com/en-us/108770).
 - Paste [review notes](en-US/review-notes.txt) into App Review Information. Complete the account-specific review contact, age rating, pricing, and availability in App Store Connect.
 
 ## Rebuild in the repository
