@@ -1,5 +1,6 @@
 require "minitest/autorun"
 require "fastlane"
+require "fastlane_core/itunes_transporter"
 require "open3"
 require "tmpdir"
 
@@ -146,6 +147,20 @@ class ReleaseTest < Minitest::Test
     deliver = @uploads.last.last
     assert_equal "1", deliver[:build_number]
     assert_equal({ export_compliance_uses_encryption: false }, deliver[:submission_information])
+  end
+
+  def test_altool_resume_file_error_requires_explicit_upload_success
+    fake("altool", <<~'SH')
+      echo "ERROR: [ContentDelivery.Uploader.779EC35300] Failed to create URL for 'CDUploaderStateInfoResumeFilePath'. The file doesn’t exist. (4) The file doesn’t exist."
+      if [[ "$1" == success ]]; then
+        echo "UPLOAD SUCCEEDED with no errors"
+      fi
+    SH
+
+    capture_subprocess_io do
+      refute FastlaneCore::AltoolTransporterExecutor.new.execute("altool error", false)
+      assert FastlaneCore::AltoolTransporterExecutor.new.execute("altool success", false)
+    end
   end
 
   def test_processing_failure_prevents_submission
