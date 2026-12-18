@@ -36,7 +36,7 @@ def ffmpeg(*args):
     subprocess.run(["ffmpeg", "-v", "error", "-xerror", "-y", *args], check=True)
 
 
-icon = Path("../tile-score-ios/Assets.xcassets/AppIcon.appiconset/TileScore.png")
+icon = Path("../Tile Score/Assets.xcassets/AppIcon.appiconset/TileScore.png")
 check_png(icon, 1024, 1024)
 assets = [Path("README.md"), Path("overview.png")]
 assets.extend(locale / item for item in ["listing.md", "support.md", "privacy.md", "review-notes.txt"])

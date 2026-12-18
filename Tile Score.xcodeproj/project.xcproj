@@ -11,7 +11,7 @@
     ],
   },
   "files": [
-    { "kind": "folder", "path": "tile-score-ios", "target-membership": [ "Tile Score" ] },
+    { "kind": "folder", "path": "Tile Score", "target-membership": [ "Tile Score" ] },
     {
       "kind": "group",
       "name": "Products",

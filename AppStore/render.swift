@@ -12,7 +12,7 @@ let pages: [(screen: String, first: String, second: String, top: Int, bottom: In
 let cream = 0xFFF7E7
 let ink = 0x122F40
 let tileColors = [0xEF5036, 0x0D84C9, 0xF49706]
-let icon = NSImage(contentsOfFile: "../tile-score-ios/Assets.xcassets/AppIcon.appiconset/TileScore.png")!
+let icon = NSImage(contentsOfFile: "../Tile Score/Assets.xcassets/AppIcon.appiconset/TileScore.png")!
 
 func color(_ value: Int, _ alpha: CGFloat = 1) -> NSColor {
     NSColor(srgbRed: CGFloat(value >> 16) / 255, green: CGFloat(value >> 8 & 255) / 255,

@@ -17,6 +17,7 @@ jobs:
           persist-credentials: false
       - run: ruby .github/scripts/select-xcode.rb >> "$GITHUB_ENV"
       - run: swift test
+      - run: make build
       - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973
         with:
           ruby-version: '3.4'
