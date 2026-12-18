@@ -4,10 +4,12 @@ This directory is the maintained source for verifying the user-facing behavior o
 
 ## Baseline preconditions
 
-- Open a booted iOS Simulator running iOS 27.2 or later with `device_list` and `device_open`, and store its bound command in `AGENT_DEVICE` and its UDID in `UDID`.
+Apply the [required device coverage](../SKILL.md#required-device-coverage) to each feature. Repeat these steps independently on iPhone, iPhone Duo, and iPad.
+
+- Follow [Launch](../SKILL.md#launch) to select an idle simulator, check for other sessions, and set `AGENT_DEVICE` and `UDID`.
 - Build and install an isolated verification instance with `.agents/skills/verify-tile-score/scripts/verify-tile-score.sh prepare --udid "$UDID"` and load `source "$RUN_DIR/run.env"`.
 - Launch the isolated bundle identifier with `"$AGENT_DEVICE" open "$BUNDLE_ID"`.
-- Run `.agents/skills/verify-tile-score/scripts/verify-tile-score.sh doctor --run-dir "$RUN_DIR" --agent-device "$AGENT_DEVICE"` and confirm it exits `0` with `BUILD_MATCH=verified` and `FOREGROUND=runningForeground`.
+- Run `.agents/skills/verify-tile-score/scripts/verify-tile-score.sh doctor --run-dir "$RUN_DIR" --agent-device "$AGENT_DEVICE"` and confirm it exits `0` with `BUILD_MATCH=verified`. Check the foreground app as described in [Doctor](../SKILL.md#doctor).
 - For a fresh run, confirm `STORE=empty` with no backups and no game cards. `New Game` remains available with saved games. Some layouts also keep `Ready for a game?` visible.
 - Never drive the user's `co.sfng.tilescore` bundle identifier or share one simulator UDID across concurrent verification runs.
 
@@ -27,7 +29,7 @@ This directory is the maintained source for verifying the user-facing behavior o
 - Persistence proof includes an `inspect-store` JSON file saved under `$EVIDENCE_DIR/<feature>/` plus a relaunch or second UI view showing the stored value.
 - Record the feature ID, simulator model and iOS version, and entry point used alongside the artifacts.
 - Report any unreachable path with the attempted command and unmet precondition, and document that gap in the feature's `Gotchas` section.
-- Do not claim an untested entry point or device class (iPhone, iPad, iPhone Duo) is verified because another one passed.
+- Report each device’s result as passed, failed, or blocked for every feature in scope. Name the entry points you exercised. A launch alone does not verify a feature.
 
 ## Feature entry contract
 
