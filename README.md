@@ -35,6 +35,8 @@ Ordinary merges to `main` run tests and update the Release Please PR when there 
 
 ## Play a game
 
+The screen stays awake while the active game is visible, even between turns, during scoring, and in **Round History**.
+
 1. In **Game History**, choose **New Game** and enter four names. Each new game defaults to 60 seconds per turn. To change it, enter a whole number of at least 30 seconds in **Turn duration**. Tap **Start Game** to finish the current game and save the new one.
 2. Tap **Start** to begin a turn. **Reset** prepares the next turn. The timer warns at 15, beeps at five through one, and sounds one short alarm burst at zero. **Start** and **Reset** both silence the alarm.
 3. Tap **End Round** to pause the timer and open the keypad. The first player is selected. Choose players to the left of the keypad on Duo and large iPad windows, or above it in the compact layout. Enter the three losing players' tiles in any order. Each number adds that many points to the selected player's penalty. **Backspace** removes the last tap. **Clear** removes all entries for that player.
