@@ -1,15 +1,21 @@
 require "tmpdir"
 require "fastlane_core/ipa_file_analyser"
+require_relative "published_release"
 
-lane :release do
-  %w[ASC_KEY_ID ASC_ISSUER_ID ASC_PRIVATE_KEY IOS_DISTRIBUTION_CERTIFICATE_BASE64
-     IOS_DISTRIBUTION_CERTIFICATE_PASSWORD IOS_PROVISIONING_PROFILE_BASE64].each do |name|
-    raise "Missing Actions secret #{name}" if ENV[name].to_s.empty?
+bundle_id = "co.sfng.tilescore"
+
+def connect_api_key
+  %w[ASC_KEY_ID ASC_ISSUER_ID ASC_PRIVATE_KEY].each do |name|
+    raise "Missing #{name}" if ENV[name].to_s.empty?
   end
+  app_store_connect_api_key(
+    key_id: ENV.delete("ASC_KEY_ID"), issuer_id: ENV.delete("ASC_ISSUER_ID"),
+    key_content: ENV.delete("ASC_PRIVATE_KEY"), in_house: false
+  )
+end
 
-  version = ENV.fetch("RELEASE_VERSION")
-  bundle_id = "co.sfng.tilescore"
-  notes = ENV.fetch("RELEASE_BODY").lines.filter_map do |line|
+def release_notes(body)
+  notes = body.lines.filter_map do |line|
     text = line.strip
     next if text.empty? || text.start_with?("#", "**Full Changelog**")
     text = text.gsub(/\[([0-9a-f]{7,40}|#\d+)\]\(https?:\/\/[^)]+\)/i, "")
@@ -19,17 +25,67 @@ lane :release do
     text unless text.empty?
   end.join("\n")
   raise "Expected 1 to 4000 characters of App Store release notes" unless (1..4000).cover?(notes.length)
+  notes
+end
 
+def submission_information
   submission = {}
   encryption = ENV["IOS_USES_NON_EXEMPT_ENCRYPTION"].to_s
   unless encryption.empty?
     submission[:export_compliance_uses_encryption] = { "true" => true, "false" => false }.fetch(encryption)
   end
+  submission
+end
 
-  api_key = app_store_connect_api_key(
-    key_id: ENV.delete("ASC_KEY_ID"), issuer_id: ENV.delete("ASC_ISSUER_ID"),
-    key_content: ENV.delete("ASC_PRIVATE_KEY"), in_house: false
+def submit_build(api_key, bundle_id, version, build, notes:, submission:)
+  upload_to_app_store(
+    api_key: api_key, app_identifier: bundle_id, app_version: version, build_number: build,
+    skip_binary_upload: true, skip_screenshots: true, skip_metadata: false,
+    release_notes: { "en-US" => notes }, submission_information: submission,
+    submit_for_review: true, automatic_release: true, force: true, run_precheck_before_submit: false
   )
+end
+
+desc "Submit an existing processed iOS build for review and release after approval"
+lane :submit_existing do |options|
+  skip_docs
+  tag = options[:release_tag].to_s
+  build = options[:existing_build_number].to_s
+  raise "Expected a positive existing_build_number" unless build.match?(/\A[1-9]\d*\z/)
+
+  api_key = connect_api_key
+  release = PublishedRelease.fetch("5amfung/tile-score", tag)
+  version = tag.delete_prefix("v")
+  notes = release_notes(release.fetch("body"))
+  submission = submission_information
+  app = Spaceship::ConnectAPI::App.find(bundle_id)
+  raise "Cannot find #{bundle_id} in App Store Connect" unless app
+
+  platform = Spaceship::ConnectAPI::Platform::IOS
+  builds = Spaceship::ConnectAPI::Build.all(app_id: app.id, version: version, build_number: build, platform: platform)
+  unless builds.one? && builds.first.processing_state == "VALID"
+    raise "Expected one processed, valid iOS build for #{version} (#{build})"
+  end
+  draft = app.get_edit_app_store_version(platform: platform)
+  if draft
+    raise "App Store version #{draft.version_string} is waiting for review" if draft.app_version_state == "WAITING_FOR_REVIEW"
+    unless draft.version_string.to_s.match?(/\A\d+(?:\.\d+){0,2}\z/) && Gem::Version.new(draft.version_string) <= Gem::Version.new(version)
+      raise "Cannot replace App Store version #{draft.version_string} with #{version}"
+    end
+  end
+
+  submit_build(api_key, bundle_id, version, build, notes: notes, submission: submission)
+end
+
+lane :release do
+  %w[IOS_DISTRIBUTION_CERTIFICATE_BASE64 IOS_DISTRIBUTION_CERTIFICATE_PASSWORD IOS_PROVISIONING_PROFILE_BASE64].each do |name|
+    raise "Missing Actions secret #{name}" if ENV[name].to_s.empty?
+  end
+
+  version = ENV.fetch("RELEASE_VERSION")
+  notes = release_notes(ENV.fetch("RELEASE_BODY"))
+  submission = submission_information
+  api_key = connect_api_key
   latest = latest_testflight_build_number(api_key: api_key, app_identifier: bundle_id, initial_build_number: 0)
   build = (Integer(latest) + 1).to_s
   summary = ENV["GITHUB_STEP_SUMMARY"]
@@ -52,12 +108,7 @@ lane :release do
       skip_waiting_for_build_processing: false, wait_processing_timeout_duration: 2400, skip_submission: true
     )
     File.open(summary, "a") { |file| file.puts "- Uploaded and processed build #{build}" } if summary
-    upload_to_app_store(
-      api_key: api_key, app_identifier: bundle_id, app_version: version, build_number: build,
-      skip_binary_upload: true, skip_screenshots: true, skip_metadata: false,
-      release_notes: { "en-US" => notes }, submission_information: submission,
-      submit_for_review: true, automatic_release: true, force: true, run_precheck_before_submit: false
-    )
+    submit_build(api_key, bundle_id, version, build, notes: notes, submission: submission)
     File.open(summary, "a") { |file| file.puts "- Submitted for App Review with automatic release after approval" } if summary
   end
 end

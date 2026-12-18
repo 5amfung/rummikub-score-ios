@@ -1,5 +1,6 @@
 require "minitest/autorun"
 require "fastlane"
+require "fastlane_core/itunes_transporter"
 require "open3"
 require "tmpdir"
 
@@ -146,6 +147,78 @@ class ReleaseTest < Minitest::Test
     deliver = @uploads.last.last
     assert_equal "1", deliver[:build_number]
     assert_equal({ export_compliance_uses_encryption: false }, deliver[:submission_information])
+  end
+
+  def test_altool_resume_file_error_requires_explicit_upload_success
+    fake("altool", <<~'SH')
+      echo "ERROR: [ContentDelivery.Uploader.779EC35300] Failed to create URL for 'CDUploaderStateInfoResumeFilePath'. The file doesn’t exist. (4) The file doesn’t exist."
+      if [[ "$1" == success ]]; then
+        echo "UPLOAD SUCCEEDED with no errors"
+      fi
+    SH
+
+    capture_subprocess_io do
+      refute FastlaneCore::AltoolTransporterExecutor.new.execute("altool error", false)
+      assert FastlaneCore::AltoolTransporterExecutor.new.execute("altool success", false)
+    end
+  end
+
+  def submit_existing(build: "1", state: "VALID", draft: "1.0", review: "PREPARE_FOR_SUBMISSION", tag: "v1.0.0")
+    %w[IOS_DISTRIBUTION_CERTIFICATE_BASE64 IOS_DISTRIBUTION_CERTIFICATE_PASSWORD
+       IOS_PROVISIONING_PROFILE_BASE64 RELEASE_BODY RELEASE_VERSION].each { |key| ENV.delete(key) }
+    ENV["IOS_USES_NON_EXEMPT_ENCRYPTION"] = "false"
+    ENV.update("ASC_KEY_ID" => "key", "ASC_ISSUER_ID" => "issuer", "ASC_PRIVATE_KEY" => "raw key")
+    fake("gh", <<~'SH')
+      [[ "$*" == "api repos/5amfung/tile-score/releases/tags/v1.0.0" ]]
+      echo '{"tag_name":"v1.0.0","published_at":"2026-12-18","draft":false,"prerelease":false,"body":"First release"}'
+    SH
+    app = Spaceship::ConnectAPI::App.new("123", {})
+    listing = Spaceship::ConnectAPI::AppStoreVersion.new("456", { "versionString" => draft, "appVersionState" => review })
+    lookup = lambda do |**query|
+      assert_equal({ app_id: "123", version: "1.0.0", build_number: "1", platform: "IOS" }, query)
+      state ? [Spaceship::ConnectAPI::Build.new("789", { "processingState" => state })] : []
+    end
+    actions = Fastlane::Actions
+    actions::AppStoreConnectApiKeyAction.stub(:run, { key_id: "key" }) do
+      Spaceship::ConnectAPI::App.stub(:find, ->(id) { assert_equal "co.sfng.tilescore", id; app }) do
+        app.stub(:get_edit_app_store_version, listing) do
+          Spaceship::ConnectAPI::Build.stub(:all, lookup) do
+            actions::UploadToAppStoreAction.stub(:run, ->(config) { @uploads << config.values }) do
+              lane = Fastlane::FastFile.new(File.join(__dir__, "Fastfile"))
+              capture_subprocess_io { lane.runner.execute(:submit_existing, nil, release_tag: tag, existing_build_number: build) }
+            end
+          end
+        end
+      end
+    end
+  end
+
+  def test_submits_the_existing_build_without_signing_or_uploading
+    submit_existing
+    assert_equal 1, @uploads.size
+    expected = {
+      app_identifier: "co.sfng.tilescore", app_version: "1.0.0", build_number: "1",
+      skip_binary_upload: true, skip_screenshots: true, skip_metadata: false,
+      submit_for_review: true, automatic_release: true, submission_information: { export_compliance_uses_encryption: false }
+    }
+    assert_equal expected, @uploads.first.slice(*expected.keys)
+  end
+
+  def test_recovery_stops_before_submission_for_an_unsafe_release_build_or_draft
+    {
+      { build: "latest" } => /positive existing_build_number/,
+      { tag: "v1.0.0-beta" } => /stable vX.Y.Z tag/,
+      { state: nil } => /processed, valid iOS build/,
+      { state: "PROCESSING" } => /processed, valid iOS build/,
+      { state: "INVALID" } => /processed, valid iOS build/,
+      { draft: "1.1.0" } => /Cannot replace App Store version/,
+      { draft: "invalid" } => /Cannot replace App Store version/,
+      { review: "WAITING_FOR_REVIEW" } => /waiting for review/
+    }.each do |options, message|
+      error = assert_raises(RuntimeError) { submit_existing(**options) }
+      assert_match message, error.message
+      assert_empty @uploads
+    end
   end
 
   def test_processing_failure_prevents_submission

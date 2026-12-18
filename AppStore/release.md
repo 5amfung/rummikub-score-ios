@@ -25,7 +25,25 @@ Confirm the build's export compliance answer before submission. Set the [Actions
 
 Open **Actions → Release Please** for the merge commit. On ordinary merges the App Store job is skipped. On a release merge, compare the tag and the submitted build number with the version in App Store Connect.
 
-If delivery fails before upload, fix the configuration and use **Re-run failed jobs** on the original release run. Re-running Release Please itself does not recreate an existing release. If Apple already received the build, inspect the version and review status in App Store Connect before retrying. A new build uses the next available build number. Complete a pending submission there to reuse the uploaded build.
+If delivery fails before upload, fix the configuration and use **Re-run failed jobs** on the original release run. This uses the original commit and its pinned tools. Re-running Release Please itself does not recreate an existing release.
+
+### Submit an uploaded build without rebuilding
+
+If the log says `UPLOAD SUCCEEDED` and shows a delivery UUID, check [Tile Score in App Store Connect](https://appstoreconnect.apple.com/apps/6848328942/testflight/ios) before retrying. Re-running the upload job can allocate a new build number.
+
+Once Apple has processed the build, check that the listing is complete and the version has not already been submitted. Use a checkout with the recovery lane, Ruby 3.4 and an authenticated GitHub CLI. Export `ASC_KEY_ID` and `ASC_ISSUER_ID` in your shell. If Apple still needs an export compliance answer, set `IOS_USES_NON_EXEMPT_ENCRYPTION` to the confirmed value from the release run.
+
+**The following command submits build 1 for App Review and requests automatic release after approval.** Replace the key path with the location of your team API key. For another release, use its published tag and the exact build number from the job summary.
+
+```sh
+bundle install
+ASC_PRIVATE_KEY="$(cat /path/to/AuthKey.p8)" \
+  bundle exec fastlane submit_existing release_tag:v1.0.0 existing_build_number:1
+```
+
+The lane checks the published GitHub release and the exact iOS build in App Store Connect. It skips signing and binary upload. It stops if the build is missing or still processing, or if the editable version is newer or waiting for review.
+
+### Offline checks
 
 Run the offline checks on macOS with Xcode 27.2 or later and Ruby 3.4.
 
