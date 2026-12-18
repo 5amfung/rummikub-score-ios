@@ -261,7 +261,7 @@ for (device, width, height) in devices {
                 arc.lineWidth = 6
                 arc.stroke()
             }
-            let brand = label("Tile Score", 64, primary)
+            let brand = label("Score & Timer", 44.43815, primary)
             let mark = CGRect(x: mid - (brand.size().width + 120)/2, y: top-175, width: 96, height: 96)
             NSGraphicsContext.saveGraphicsState()
             rounded(mark, 23).addClip()
