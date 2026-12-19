@@ -5,7 +5,7 @@ import Testing
 @Test func duoKeepsTheOriginalControlsAndFoldClearance() throws {
     let size = CGSize(width: 669, height: 903)
     let fold = CGRect(x: 0, y: 425, width: 669, height: 48)
-    let layout = GameLayout(size: size, display: .hinged(fold))
+    let layout = GameLayout(size: size, display: .hinged(fold, topInset: 48))
     let split = try #require(layout.split)
     #expect(split.hasHinge)
     #expect(layout.scale == 1)
@@ -13,10 +13,20 @@ import Testing
     #expect(split.lowerHeight == 430)
 }
 
+@Test(arguments: [CGFloat(669), 900])
+func duoStatusStaysAtTheGaugeCenterRegardlessOfPanelScale(width: CGFloat) throws {
+    let size = CGSize(width: width, height: 1200)
+    let fold = CGRect(x: 0, y: 610, width: width, height: 48)
+    let layout = GameLayout(size: size, display: .hinged(fold, topInset: 82))
+    let split = try #require(layout.split)
+    let centerY = 82 - split.statusRowHeight * layout.scale / 2
+    #expect(abs(centerY - 48) < 0.01)
+}
+
 @Test func scaledPanelsStayOnTheirOwnSidesOfAnOffCenterFold() throws {
     let size = CGSize(width: 900, height: 1200)
     let fold = CGRect(x: 0, y: 610, width: 900, height: 48)
-    let layout = GameLayout(size: size, display: .hinged(fold))
+    let layout = GameLayout(size: size, display: .hinged(fold, topInset: 54))
     let split = try #require(layout.split)
     let logical = layout.logicalSize(for: size)
     #expect(layout.scale > 1)
@@ -35,6 +45,7 @@ func tabletFitsTheWholeKeypadAndUsesTheAvailableSpace(size: CGSize) throws {
     let split = try #require(layout.split)
     let logical = layout.logicalSize(for: size)
     #expect(!split.hasHinge)
+    #expect(split.statusRowHeight == 0)
     #expect(layout.scale > 1)
     #expect(logical.width >= 668.99)
     #expect(split.lowerHeight >= 429.99)

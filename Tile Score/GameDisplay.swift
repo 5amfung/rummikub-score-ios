@@ -38,16 +38,18 @@ struct GameDisplay<Content: View>: View {
         }
         guard hinge == .fullyOpen || hinge == .partiallyOpen else { return nil }
         let division = geometry.reservedRegions(kind: .division, options: .includeInactive).first
-        if let fold = division?.frame {
-            guard fold.width > fold.height else { return nil }
-            return GameLayout(size: size, display: .hinged(fold))
-        }
-        guard size.height > size.width else { return nil }
         let insets = geometry.safeAreaInsets
-        let center = (size.height + insets.bottom - insets.top) / 2
-        let clearance: CGFloat = 24
-        let fold = CGRect(x: 0, y: center - clearance, width: size.width, height: 2 * clearance)
-        return GameLayout(size: size, display: .hinged(fold))
+        let fold: CGRect
+        if let division {
+            fold = division.frame
+            guard fold.width > fold.height else { return nil }
+        } else {
+            guard size.height > size.width else { return nil }
+            let center = (size.height + insets.bottom - insets.top) / 2
+            let clearance: CGFloat = 24
+            fold = CGRect(x: 0, y: center - clearance, width: size.width, height: 2 * clearance)
+        }
+        return GameLayout(size: size, display: .hinged(fold, topInset: insets.top))
     }
 }
 
