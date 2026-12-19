@@ -17,6 +17,18 @@ struct Table: View {
                     .padding(.horizontal, 20)
                     .padding(.vertical, 8)
                     .frame(height: tabletHistory ? 300 : split.upperHeight)
+                    .overlay(alignment: .top) {
+                        if session.active && split.statusRowHeight > 0 {
+                            GeometryReader { row in
+                                session.clock.statusLabel
+                                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                                    .frame(width: row.size.width / 2, height: row.size.height)
+                                    .frame(maxWidth: .infinity)
+                            }
+                            .frame(height: split.statusRowHeight)
+                            .offset(y: -split.statusRowHeight)
+                        }
+                    }
                 if split.hasHinge { Spacer(minLength: 0) }
                 controls
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -30,7 +42,7 @@ struct Table: View {
     @ViewBuilder private var upright: some View {
         if let game = session.game {
             if session.active {
-                Scoreboard(game: game, clock: session.clock)
+                Scoreboard(game: game, clock: session.clock, inlineStatus: split?.statusRowHeight == 0)
             } else {
                 let standings = Standings(game: game, tabletop: true)
                 ViewThatFits(in: .vertical) {
@@ -81,6 +93,7 @@ struct Table: View {
 
 private struct Play: View {
     @Environment(TurnSounds.self) private var audio
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     let session: Session
     let game: Game
     let tabletop: Bool
@@ -129,6 +142,7 @@ private struct Play: View {
             .padding(.horizontal, 18)
             .frame(maxWidth: tabletop ? .infinity : 820)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .dynamicTypeSize(...(verticalSizeClass == .compact && !tabletop ? DynamicTypeSize.xxxLarge : .accessibility5))
         }
         .onAppear { audio.send(.prepareTap) }
     }
@@ -137,14 +151,15 @@ private struct Play: View {
 private struct Scoreboard: View {
     let game: Game
     let clock: TurnClock
+    var inlineStatus = true
 
     var body: some View {
         GeometryReader { geometry in
             let wide = geometry.size.width > 510 || geometry.size.height < 320
             let tight = geometry.size.height < 245
             VStack(spacing: tight ? 5 : 14) {
+                Countdown(clock: clock, inlineStatus: inlineStatus)
                 PlayerTotals(names: game.names, totals: game.totals, wide: wide, tight: tight)
-                Countdown(clock: clock)
             }
         }
     }
@@ -181,31 +196,37 @@ private struct PlayerTotals: View {
     }
 }
 
-private struct Countdown: View {
-    let clock: TurnClock
-
-    private var color: Color {
-        switch clock.seconds {
+private extension TurnClock {
+    var countdownColor: Color {
+        switch seconds {
         case ...5: .urgent
         case ...15: .warning
         default: .ink
         }
     }
 
+    var statusLabel: some View {
+        Text(status.uppercased()).font(.title3.bold()).tracking(3)
+            .lineLimit(1).minimumScaleFactor(0.5)
+            .foregroundStyle(countdownColor)
+            .accessibilityHidden(true)
+    }
+}
+
+private struct Countdown: View {
+    let clock: TurnClock
+    let inlineStatus: Bool
+
     var body: some View {
         GeometryReader { geometry in
             let compact = geometry.size.height < 146
             VStack(spacing: compact ? 0 : 8) {
-                if !compact {
-                    Text(clock.status.uppercased()).font(.title3.bold()).tracking(3)
-                        .foregroundStyle(color)
-                        .accessibilityHidden(true)
-                }
+                if inlineStatus { clock.statusLabel }
                 Text(clock.seconds.time)
                     .font(.system(size: min(geometry.size.width * 0.48, geometry.size.height * (compact ? 0.72 : 0.66)),
                                   weight: .bold, design: .rounded))
                     .monospacedDigit().lineLimit(1).minimumScaleFactor(0.1)
-                    .foregroundStyle(color)
+                    .foregroundStyle(clock.countdownColor)
                     .accessibilityLabel("\(clock.status), \(clock.seconds) seconds")
                 ProgressView(value: Double(clock.seconds), total: Double(clock.duration))
                     .tint(.seaGreen)
