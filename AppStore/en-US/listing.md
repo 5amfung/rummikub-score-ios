@@ -1,43 +1,46 @@
-# Tile Score
+# Score & Timer
 
 ## App name
 
-Tile Score
+Score & Timer
 
 ## Subtitle
 
-4-player scorepad & turn timer
+For four Rummikub players
 
 ## Promotional text
 
-Last tile down? Tap what's left on the other three racks. Tile Score adds up the penalties, awards those points to the winner, and updates all four totals.
+Keep score and time each turn for four Rummikub players. When someone goes out, tap the tile values left on the other three racks. Score & Timer does the math.
 
 ## Keywords
 
-rummy,tabletop,board,game,night,scorekeeper,tracker,tally,counter,points,calculator,clock,rounds
+rummy,tile,tabletop,board,game,scorepad,scorekeeper,tracker,tally,points,calculator,countdown,clock
 
 ## Description
 
-Keep score for four people playing Rummikub around one table. One iPhone or iPad shows everyone's total and how much time is left in the turn.
+Play Rummikub with your own tiles and racks. Score & Timer shows all four scores and the time left in each turn on one iPhone or iPad.
 
-When someone goes out, tap the tiles left on each of the other three racks. Leave the winner blank. Tile Score adds up the penalties and awards those points to the winner. If the other players have 13, 8, and 21 points left, the winner gets 42. Check the scores, then tap Save Round.
+Time each turn
 
-Set your own pace
-Start with 60 seconds per turn or set your own limit of 30 seconds or more. You'll hear a warning at 15 seconds, a beep for each of the last five seconds, and a buzzer at zero. Tap Reset to get ready for the next player.
+Start with 60 seconds per turn or set your own limit of 30 seconds or more. A tone sounds with 15 seconds left. The timer beeps once a second for the final five seconds and buzzes at zero. Tap Reset to give the next player a full turn.
 
-Missed a tile?
-Open Round History and tap the round to fix it. Save the change and everyone's total updates.
+Score a round
 
-One more round?
-See the final standings and medals when you end a game. Choose Continue Game to play another round with the same scores and turn length.
+When someone plays their last tile, tap End Round. Select each of the other three players and tap the value of each tile left on their rack. Leave the winner blank.
 
-On iPad, keep the scores and countdown in view while you tap the keypad below.
+Score & Timer subtracts each player's remaining tile values from their score and awards those points to the winner. If the three racks are worth 13, 8, and 21 points, the winner earns 42. Tap Save Round to update all four totals.
 
-On iPhone Duo, rest the lower half on the table and tilt the countdown toward the players. The scores stay above the fold and the controls stay within reach.
+In portrait, the scores and timer stay visible above the keypad when you use the app full screen on iPad or unfold your iPhone Duo.
 
-Tile Score saves games on your device. You can play offline without an account.
+Review rounds and standings
 
-Tile Score is an independent scorekeeper for use with your own tiles and racks. It is not affiliated with or endorsed by the makers of Rummikub.
+Open Round History to see who won each round and how the scores changed. Tap a round to edit it. When you save, the app recalculates the totals.
+
+Tap End Game to see the final standings. Ready for another round? Tap Continue Game to keep the same scores and turn length.
+
+Score & Timer saves your games on your device. Open Game History to revisit them anytime. The app works offline without an account.
+
+Score & Timer is an independent app. It is not affiliated with or endorsed by the makers of Rummikub.
 
 ## Copyright
 
