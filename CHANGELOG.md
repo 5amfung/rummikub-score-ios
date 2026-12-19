@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.0](https://github.com/5amfung/tile-score/compare/v1.1.0...v1.2.0) (2026-12-19)
+
+
+### Features
+
+* **ios:** move the turn timer above the player cards ([#28](https://github.com/5amfung/tile-score/issues/28)) ([7238ce0](https://github.com/5amfung/tile-score/commit/7238ce0c7673ea8268d51eb25947b93da3ee782c))
+
 ## [1.1.0](https://github.com/5amfung/tile-score/compare/v1.0.0...v1.1.0) (2026-12-19)
 
 
