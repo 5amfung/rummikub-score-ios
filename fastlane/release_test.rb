@@ -64,7 +64,7 @@ class ReleaseTest < Minitest::Test
     refute verify.call
   end
 
-  def run_lane(previous_build: 41, processing_fails: false)
+  def run_lane(previous_build: 41, processing_fails: false, review_state: nil, app_found: true, lookup_fails: false, build_state: "VALID")
     fake("security", <<~'SH')
       case "$1" in
         list-keychains) echo '    "login.keychain-db"' ;;
@@ -100,12 +100,35 @@ class ReleaseTest < Minitest::Test
       raise "Processing failed" if processing_fails
     end
     deliver = ->(config) { @uploads << [:app_store, config.values] }
+    app = Spaceship::ConnectAPI::App.new("123", {})
+    find = lambda do |id|
+      assert_equal "co.sfng.tilescore", id
+      assert_equal [:testflight], @uploads.map(&:first)
+      app if app_found
+    end
+    builds = lambda do |**query|
+      assert_equal({ app_id: "123", version: "1.2.3", build_number: (previous_build + 1).to_s, platform: "IOS" }, query)
+      [Spaceship::ConnectAPI::Build.new("789", { "processingState" => build_state })]
+    end
+    versions = lambda do |**query|
+      assert_equal({ filter: { platform: "IOS", appVersionState: "WAITING_FOR_REVIEW,IN_REVIEW" }, includes: nil }, query)
+      raise "Version lookup failed" if lookup_fails
+      next [] unless review_state
+
+      [Spaceship::ConnectAPI::AppStoreVersion.new("456", { "versionString" => "1.2.2", "appVersionState" => review_state })]
+    end
     actions::AppStoreConnectApiKeyAction.stub(:run, key) do
       actions::LatestTestflightBuildNumberAction.stub(:run, latest) do
         actions::UploadToTestflightAction.stub(:run, pilot) do
           actions::UploadToAppStoreAction.stub(:run, deliver) do
-            file = Fastlane::FastFile.new(File.join(__dir__, "Fastfile"))
-            capture_subprocess_io { file.runner.execute(:release) }
+            Spaceship::ConnectAPI::App.stub(:find, find) do
+              Spaceship::ConnectAPI::Build.stub(:all, builds) do
+                app.stub(:get_app_store_versions, versions) do
+                  file = Fastlane::FastFile.new(File.join(__dir__, "Fastfile"))
+                  capture_subprocess_io { file.runner.execute(:release) }
+                end
+              end
+            end
           end
         end
       end
@@ -147,6 +170,54 @@ class ReleaseTest < Minitest::Test
     deliver = @uploads.last.last
     assert_equal "1", deliver[:build_number]
     assert_equal({ export_compliance_uses_encryption: false }, deliver[:submission_information])
+  end
+
+  %w[WAITING_FOR_REVIEW IN_REVIEW].each do |state|
+    define_method("test_uploads_without_submitting_when_an_ios_version_is_#{state.downcase}") do
+      run_lane(review_state: state)
+      assert_equal [:testflight], @uploads.map(&:first)
+      assert_equal false, @uploads.first.last[:skip_waiting_for_build_processing]
+      summary = File.read(ENV.fetch("GITHUB_STEP_SUMMARY"))
+      assert_includes summary, "Skipped App Review"
+      assert_includes summary, "1.2.2"
+      assert_includes summary, state
+      assert_includes summary, "release_tag=v1.2.3"
+      assert_includes summary, "existing_build_number=42"
+      refute_includes summary, "Submitted"
+    end
+  end
+
+  def test_missing_app_prevents_submission
+    error = assert_raises(RuntimeError) { run_lane(app_found: false) }
+    assert_includes error.message, "Cannot find co.sfng.tilescore"
+    assert_equal [:testflight], @uploads.map(&:first)
+  end
+
+  def test_invalid_build_never_reports_success_or_suggests_manual_submission
+    error = assert_raises(RuntimeError) { run_lane(build_state: "INVALID", review_state: "IN_REVIEW") }
+    assert_includes error.message, "1.2.3 (42)"
+    assert_includes error.message, "INVALID"
+    assert_equal [:testflight], @uploads.map(&:first)
+    summary = File.read(ENV.fetch("GITHUB_STEP_SUMMARY"))
+    refute_includes summary, "Uploaded and processed"
+    refute_includes summary, "existing_build_number"
+  end
+
+  def test_version_lookup_failure_prevents_submission
+    error = assert_raises(RuntimeError) { run_lane(lookup_fails: true) }
+    assert_includes error.message, "Version lookup failed"
+    assert_equal [:testflight], @uploads.map(&:first)
+    refute_includes File.read(ENV.fetch("GITHUB_STEP_SUMMARY")), "App Review"
+  end
+
+  def test_automatic_submission_validates_notes_and_compliance_before_archive
+    ENV["RELEASE_BODY"] = ""
+    error = assert_raises(RuntimeError) { run_lane }
+    assert_includes error.message, "release notes"
+    ENV.update("RELEASE_BODY" => "Bug fixes", "IOS_USES_NON_EXEMPT_ENCRYPTION" => "invalid")
+    assert_raises(KeyError) { run_lane }
+    refute File.exist?("#{@dir}/archive-args")
+    assert_empty @uploads
   end
 
   def test_altool_resume_file_error_requires_explicit_upload_success
@@ -224,7 +295,9 @@ class ReleaseTest < Minitest::Test
   def test_processing_failure_prevents_submission
     assert_raises(RuntimeError) { run_lane(processing_fails: true) }
     assert_equal [:testflight], @uploads.map(&:first)
-    refute_includes File.read(ENV.fetch("GITHUB_STEP_SUMMARY")), "Submitted"
+    summary = File.read(ENV.fetch("GITHUB_STEP_SUMMARY"))
+    refute_includes summary, "Uploaded and processed"
+    refute_includes summary, "App Review"
   end
 
   def test_missing_signing_secret_stops_before_archive
