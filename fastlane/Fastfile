@@ -37,6 +37,20 @@ def submission_information
   submission
 end
 
+def app_with_valid_build(bundle_id, version, build)
+  app = Spaceship::ConnectAPI::App.find(bundle_id)
+  raise "Cannot find #{bundle_id} in App Store Connect" unless app
+
+  builds = Spaceship::ConnectAPI::Build.all(
+    app_id: app.id, version: version, build_number: build, platform: Spaceship::ConnectAPI::Platform::IOS
+  )
+  unless builds.one? && builds.first.processing_state == "VALID"
+    reason = builds.one? ? builds.first.processing_state : "#{builds.size} matches"
+    raise "Expected one processed, valid iOS build for #{version} (#{build}), got #{reason}"
+  end
+  app
+end
+
 def submit_build(api_key, bundle_id, version, build, notes:, submission:)
   upload_to_app_store(
     api_key: api_key, app_identifier: bundle_id, app_version: version, build_number: build,
@@ -58,15 +72,8 @@ lane :submit_existing do |options|
   version = tag.delete_prefix("v")
   notes = release_notes(release.fetch("body"))
   submission = submission_information
-  app = Spaceship::ConnectAPI::App.find(bundle_id)
-  raise "Cannot find #{bundle_id} in App Store Connect" unless app
-
-  platform = Spaceship::ConnectAPI::Platform::IOS
-  builds = Spaceship::ConnectAPI::Build.all(app_id: app.id, version: version, build_number: build, platform: platform)
-  unless builds.one? && builds.first.processing_state == "VALID"
-    raise "Expected one processed, valid iOS build for #{version} (#{build})"
-  end
-  draft = app.get_edit_app_store_version(platform: platform)
+  app = app_with_valid_build(bundle_id, version, build)
+  draft = app.get_edit_app_store_version(platform: Spaceship::ConnectAPI::Platform::IOS)
   if draft
     raise "App Store version #{draft.version_string} is waiting for review" if draft.app_version_state == "WAITING_FOR_REVIEW"
     unless draft.version_string.to_s.match?(/\A\d+(?:\.\d+){0,2}\z/) && Gem::Version.new(draft.version_string) <= Gem::Version.new(version)
@@ -107,8 +114,21 @@ lane :release do
       api_key: api_key, app_identifier: bundle_id, ipa: ipa,
       skip_waiting_for_build_processing: false, wait_processing_timeout_duration: 2400, skip_submission: true
     )
+    app = app_with_valid_build(bundle_id, version, build)
     File.open(summary, "a") { |file| file.puts "- Uploaded and processed build #{build}" } if summary
-    submit_build(api_key, bundle_id, version, build, notes: notes, submission: submission)
-    File.open(summary, "a") { |file| file.puts "- Submitted for App Review with automatic release after approval" } if summary
+
+    blocking_version = app.get_app_store_versions(
+      filter: { platform: Spaceship::ConnectAPI::Platform::IOS, appVersionState: "WAITING_FOR_REVIEW,IN_REVIEW" },
+      includes: nil
+    ).first
+    if blocking_version
+      result = "Skipped App Review because Tile Score for iOS #{blocking_version.version_string} is `#{blocking_version.app_version_state}`. " \
+               "To submit later, run **iOS App Store release** on `main` with `release_tag=v#{version}` and `existing_build_number=#{build}`."
+      UI.important(result)
+    else
+      submit_build(api_key, bundle_id, version, build, notes: notes, submission: submission)
+      result = "Submitted for App Review with automatic release after approval"
+    end
+    File.open(summary, "a") { |file| file.puts "- #{result}" } if summary
   end
 end

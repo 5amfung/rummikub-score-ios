@@ -31,7 +31,11 @@ To run directly in Xcode, open `Tile Score.xcodeproj` and run the `Tile Score` s
 
 ## Release to the App Store
 
-Ordinary merges to `main` run tests and update the Release Please PR when there are releasable changes. Merging that PR signs and uploads the app, submits it for review, and requests automatic release after approval. Complete the [release setup](AppStore/release.md) before merging the first release PR.
+Ordinary merges to `main` run tests and update the Release Please PR when there are releasable changes. Complete the [release setup](AppStore/release.md) before merging the first release PR.
+
+Merging the release PR signs the app and uploads it to TestFlight. After processing, the workflow checks App Store Connect before submitting the build for App Review and requesting automatic release after approval.
+
+If another iOS version is waiting for review or in review, the workflow skips submission and does not retry automatically. [Submit the build manually](AppStore/release.md#submit-an-uploaded-build-without-rebuilding) later using the tag and build number in the job summary.
 
 ## Play a game
 

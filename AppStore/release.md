@@ -2,7 +2,15 @@
 
 Merge ordinary changes into `main` as usual. CI runs the Swift and release tests. Release Please collects releasable commits such as `feat:` and `fix:` into a pull request. It proposes **1.0.0** for the first release.
 
-**Merge the Release Please PR only when you want to ship.** The same workflow publishes a GitHub release and checks that its tag, version, and commit match the merge. The Mac job signs and uploads that build, waits for Apple to process it, submits it for App Review, and requests automatic release after approval. Pushing a tag or publishing a release by hand does not start the job.
+**Merge the Release Please PR only when you want to ship.** The workflow publishes a GitHub release and checks that its tag, version, and commit match the merge. Pushing a tag or publishing a release by hand does not start the job.
+
+The Mac job signs the build and uploads it to TestFlight. After processing, the job verifies that App Store Connect marks the exact iOS version and build number as `VALID`. It then checks for an iOS version in `WAITING_FOR_REVIEW` or `IN_REVIEW`. If it finds none, it submits the new build for App Review and requests automatic release after approval.
+
+If another iOS version is waiting for review or in review, the job leaves the new build in TestFlight and skips submission. The job summary lists the version under review, its state, and the new build's tag and number. **The workflow does not retry automatically.**
+
+To replace the earlier version before it ships, [remove it from review](https://developer.apple.com/help/app-store-connect/manage-submissions-to-app-review/remove-a-submission-from-review/) and update the listing. Resubmitting restarts review. To ship both versions, wait until the earlier version is ready for distribution. Then [submit the uploaded build manually](#submit-an-uploaded-build-without-rebuilding) with the tag and build number from the summary.
+
+If the review lookup fails, the job stops after upload. Check App Store Connect and use the same manual submission steps once the issue is resolved.
 
 ## Before the first release
 
@@ -23,7 +31,7 @@ Confirm the build's export compliance answer before submission. Set the [Actions
 
 ## Verify or recover a release
 
-Open **Actions → Release Please** for the merge commit. On ordinary merges the App Store job is skipped. On a release merge, compare the tag and the submitted build number with the version in App Store Connect.
+Open **Actions → Release Please** for the merge commit. On ordinary merges the App Store job is skipped. On a release merge, compare the tag and the uploaded build number with the version in App Store Connect.
 
 If delivery fails before upload, fix the configuration and use **Re-run failed jobs** on the original release run. This uses the original commit and its pinned tools. Re-running Release Please itself does not recreate an existing release.
 
