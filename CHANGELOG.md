@@ -1,5 +1,22 @@
 # Changelog
 
+## [1.1.0](https://github.com/5amfung/tile-score/compare/v1.0.0...v1.1.0) (2026-12-19)
+
+
+### Features
+
+* **ios:** keep the screen awake throughout an active game ([#22](https://github.com/5amfung/tile-score/issues/22)) ([f42bff0](https://github.com/5amfung/tile-score/commit/f42bff0f70eb8347412de6968a7baad83c60cc76))
+* **ios:** link to the offline privacy policy from GameHistory ([#19](https://github.com/5amfung/tile-score/issues/19)) ([6a0ea91](https://github.com/5amfung/tile-score/commit/6a0ea91c8f234dc057b7e07047230c03d954ff0a))
+* **tile-score:** implement robust game/round deletion and history sync ([#20](https://github.com/5amfung/tile-score/issues/20)) ([a8aea07](https://github.com/5amfung/tile-score/commit/a8aea07c2b8d214af0fdc32980c35c9a3a538c93))
+
+
+### Bug Fixes
+
+* **display:** use left rotation icon when viewed sideways ([#23](https://github.com/5amfung/tile-score/issues/23)) ([2751136](https://github.com/5amfung/tile-score/commit/27511363a9c369d90a357801c8955ca19b63adab))
+* **ios:** defer App Review while another iOS version is under review ([#27](https://github.com/5amfung/tile-score/issues/27)) ([1b362d2](https://github.com/5amfung/tile-score/commit/1b362d2a08165c65a63331defb77478ef4265d42))
+* **ios:** keep the ScoreEntry subtotal steady on the first tile ([#21](https://github.com/5amfung/tile-score/issues/21)) ([67dc258](https://github.com/5amfung/tile-score/commit/67dc258b1f9bd47cdba9832eccec5751db24b0cc))
+* **ios:** recognize successful App Store uploads and recover an existing build ([#16](https://github.com/5amfung/tile-score/issues/16)) ([2eb414c](https://github.com/5amfung/tile-score/commit/2eb414cf65948775b04e3ad05c1d3a168af7e73b))
+
 ## 1.0.0 (2026-12-18)
 
 
